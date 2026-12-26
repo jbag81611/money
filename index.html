@@ -47,6 +47,7 @@ button.nm{border:0;background:none;padding:0;min-height:0;border-radius:0;text-a
 #drop{border:2px dashed #2f9e62;background:var(--mint);color:#0b2017;padding:16px 12px;text-align:center;display:block;cursor:pointer;border-radius:10px;font-size:13px}#drop.on{background:#7fdca4}#drop b{font-size:16px;display:block}#file{position:absolute;opacity:0;width:1px;height:1px}#file:focus-visible+#drop{outline:3px solid var(--ink);outline-offset:2px}
 .scroll{overflow-x:auto}.empty{padding:10px 0;color:var(--sub)}.ways li{padding:4px 0}
 dialog{border:0;padding:0;width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--box);color:var(--ink);border-radius:12px;font-size:15px}dialog h2{font-size:19px}dialog::backdrop{background:#000a}dialog form{padding:20px;display:grid;gap:12px}dialog label{display:grid;gap:4px;font-size:14px;color:var(--sub)}dialog label>*{color:var(--ink);font-size:16px;width:100%}dialog button,dialog input:not([type=checkbox]),dialog select{min-height:42px}.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.act .txt{margin-right:auto}
+.mcs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}button.mc{display:grid;gap:4px;align-content:start;text-align:left;padding:12px;border-radius:10px;font-weight:400;font-size:14px}.mc[aria-pressed=true]{border:2px solid var(--k1);background:light-dark(#eefaf3,#1d2b24)}.mt{display:flex;justify-content:space-between;gap:8px;align-items:start}.mt b{font-size:15px}.mt em{font-style:normal;font-size:12px;font-weight:700;background:var(--mint);color:#0b2017;border-radius:5px;padding:1px 7px;white-space:nowrap}.mt .on{background:var(--k1);color:var(--box)}.mt>span{flex:none}@media(max-width:480px){.mcs{grid-template-columns:minmax(0,1fr)}}
 .pv{border-top:1.5px solid var(--ink)}.err{color:light-dark(#b00020,#ff9aa8);font-size:14px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--box);padding:9px 16px;border-radius:8px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 24px);width:max-content;z-index:9}#toast[hidden]{display:none}#toast button{background:none;border:0;padding:0 4px;text-decoration:underline;flex:none}
 @container(max-width:430px){.h{display:none}}
@@ -482,7 +483,7 @@ const V = {
   },
   ai() {
     const a = isSample ? null : st.ai, dis = !AI || isSample ? 'disabled' : '', li = (t, l) => l?.length ? `<h3 class="gh" style="margin-top:6px">${t}</h3><ul>${l.map(i => `<li class="row"><div><b>${esc(i.t)}</b><div style="font-size:13px">${esc(i.d)}</div></div>${i.s ? `<b>${won(i.s)}</b>` : ''}</li>`).join('')}</ul>` : '';
-    return P('ai', 'AI 분석', `<span class="sub">${a ? esc(a.at) : ''}</span>`, `<div class="flt"><button class="go" data-act="aiview" ${dis}>지출 분석</button><button data-act="aisort" ${dis}>분류 다시 보기</button><button data-act="gkey">${AI ? "키 바꾸기" : "구글 API 키 넣기"}</button></div><p class="sub" style="margin-top:5px">${!AI ? (aiWait ? 'AI 연결을 확인하고 있어요.' : '구글 API 키를 넣으면 쓸 수 있어요.') : isSample ? '우리집 내역을 넣으면 쓸 수 있어요.' : '누를 때만, 보낼 내용을 보여준 뒤 Gemini에 보내요.'}</p>${a ? `<p style="font-weight:700;margin-top:6px">${esc(a.h)}</p>${li('줄여볼 곳', a.cut)}${li('눈여겨볼 점', a.watch)}${li('앞으로', a.ahead)}` : ''}`);
+    return P('ai', 'AI 분석', `<span class="sub">${a ? esc(a.at) : ''}</span>`, `<div class="flt"><button class="go" data-act="aiview" ${dis}>지출 분석</button><button data-act="aisort" ${dis}>분류 다시 보기</button>${AI ? `<button data-act="gmodel">모델: ${esc(gk.name || gk.model)}</button>` : `<button data-act="gkey">구글 API 키 넣기</button>`}</div><p class="sub" style="margin-top:5px">${!AI ? (aiWait ? 'AI 연결을 확인하고 있어요.' : '구글 API 키를 넣으면 쓸 수 있어요.') : isSample ? '우리집 내역을 넣으면 쓸 수 있어요.' : '누를 때만, 보낼 내용을 보여준 뒤 Gemini에 보내요.'}</p>${a ? `<p style="font-weight:700;margin-top:6px">${esc(a.h)}</p>${li('줄여볼 곳', a.cut)}${li('눈여겨볼 점', a.watch)}${li('앞으로', a.ahead)}` : ''}`);
   },
   plan() {
     const F = R.future.slice(1), m = n => n ? man(n) : '';
@@ -675,7 +676,7 @@ document.addEventListener('click', e => {
   else if (d.ym) { ym = d.ym; draw(); document.querySelector(`.cols [data-ym="${ym}"]`)?.focus({ preventScroll: true }); }
   else if (d.edit) editTx(d.edit); else if (d.man) manForm(d.man); else if (d.card) cardForm(d.card);
   else if (d.delf) ask('이 파일의 내역을 뺄까요?', '이 파일로 들어온 결제만 사라져요.', '빼기', () => { push(); st.txs = st.txs.filter(t => t.f !== d.delf); st.files = st.files.filter(f => f.id !== d.delf); commit('뺐어요'); });
-  else if (d.act === 'undo') undo(); else if (d.act === 'close') dlg.close(); else if (d.act === 'addman') manForm(); else if (d.act === 'want') wantForm(); else if (d.act === 'addinst') instForm(); else if (d.act === 'gkey') keyForm(); else if (d.act === 'aiview' || d.act === 'aisort') (d.act === 'aiview' ? aiView : aiSort)().catch(e => toast(e.message));
+  else if (d.act === 'undo') undo(); else if (d.act === 'close') dlg.close(); else if (d.act === 'addman') manForm(); else if (d.act === 'want') wantForm(); else if (d.act === 'addinst') instForm(); else if (d.act === 'gkey') keyForm(); else if (d.act === 'gmodel') modelForm(); else if (d.model) pickModel(b); else if (d.act === 'aiview' || d.act === 'aisort') (d.act === 'aiview' ? aiView : aiSort)().catch(e => toast(e.message));
   else if (d.delw) { push(); st.want = st.want.filter(w => w.id !== d.delw); commit('목록에서 뺐어요'); }
   else if (d.act === 'more') { flt.n += 100; $('#rows').innerHTML = rows(); }
   else if (d.act === 'blank') { push(); real(); commit('예시를 지웠어요'); }
@@ -756,23 +757,47 @@ JSON 배열만 답하라: [{"d":"YYYY-MM-DD","m":"가맹점","a":원 단위 정�
 let gk = null; // { key, model, paid }
 const G = 'https://generativelanguage.googleapis.com/v1beta/models/';
 const small = async f => { const b = await createImageBitmap(f), k = Math.min(1, 1800 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .9).split(',')[1]; };
+const gErr = (r, j) => ({ code: /API.?key/i.test(j.error?.message || '') || r.status === 401 || r.status === 403 ? 'key' : r.status === 404 ? 'model' : r.status === 429 ? 'rate_limited' : r.status >= 500 ? 'busy' : 'bad' });
 async function gemini(text, { images = [], signal } = {}) {
   const parts = [{ text }]; for (const f of images) { try { parts.push({ inline_data: { mime_type: 'image/jpeg', data: await small(f) } }); } catch { throw { code: 'image_rejected' }; } }
   let r; try { r = await fetch(G + encodeURIComponent(gk.model) + ':generateContent', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': gk.key }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json' } }) }); }
   catch (e) { throw { code: e.name === 'AbortError' ? 'cancelled' : 'net' }; }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw { code: /API.?key/i.test(j.error?.message || '') || r.status === 401 || r.status === 403 ? 'key' : r.status === 404 ? 'model' : r.status === 429 ? 'rate_limited' : r.status >= 500 ? 'busy' : 'bad' };
+  if (!r.ok) throw gErr(r, j);
   if (j.promptFeedback?.blockReason) throw { code: 'refused' };
   const t = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('').replace(/^\s*```(?:json)?|```\s*$/g, '');
   try { return JSON.parse(t); } catch { throw { code: 'invalid_json' }; }
 }
-Object.assign(AIERR, { key: 'API 키가 맞지 않거나 권한이 없어요. 키를 다시 확인해 주세요.', model: '그 이름의 Gemini 모델이 없어요. 키 설정에서 모델 이름을 바꿔 주세요.', busy: '구글 서버가 바빠요. 잠시 뒤 다시 해 주세요.', net: '구글에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.', bad: '구글이 요청을 받지 않았어요. 모델 이름과 결제 설정을 확인해 주세요.', rate_limited: 'Gemini 사용 한도에 걸렸어요. 조금 뒤에 다시 하거나 구글 AI Studio에서 한도를 확인해 주세요.' });
+Object.assign(AIERR, { key: 'API 키가 맞지 않거나 권한이 없어요. 키를 다시 확인해 주세요.', model: '이 모델은 지금 쓸 수 없어요. AI 분석 칸의 모델 단추를 눌러 다른 모델을 골라 주세요.', busy: '구글 서버가 바빠요. 잠시 뒤 다시 해 주세요.', net: '구글에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.', bad: '구글이 요청을 받지 않았어요. 다른 모델을 고르거나 결제 설정을 확인해 주세요.', rate_limited: 'Gemini 사용 한도에 걸렸어요. 조금 뒤에 다시 하거나 구글 AI Studio에서 한도를 확인해 주세요.' });
 const setKey = k => { gk = k; AI = k ? { json: gemini } : null; aiImg = { maxCount: 4, mediaTypes: ['image/jpeg', 'image/png', 'image/webp'] }; };
+const GDEF = { model: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' };
 function keyForm() {
-  showDlg(`<h2>구글 Gemini API 키</h2><p>키는 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:inherit;display:inline">구글 AI Studio</a>에서 만들어요. 채팅이나 다른 사람에게는 보여주지 마세요.</p><label>API 키<input id="g-key" type="password" autocomplete="off" required value="${esc(gk?.key || '')}"></label><div class="g2"><label>키 종류<select id="g-paid"><option value="">무료 키 (결제 연결 안 함)</option><option value="1" ${gk?.paid ? 'selected' : ''}>유료 키 (결제 연결함)</option></select></label><label>모델<input id="g-model" list="gm" required value="${esc(gk?.model || 'gemini-3.8-flash')}"></label></div><datalist id="gm"><option value="gemini-3.8-flash"><option value="gemini-3.6-flash"><option value="gemini-3.5-flash-lite"></datalist>
-  <p class="err">무료 키로 보낸 내용은 구글이 제품 개선에 쓰고 사람이 읽을 수 있어요. 구글도 무료 키에는 민감한 정보를 넣지 말라고 안내해요. 가계부에는 유료 키를 쓰세요.</p><p class="sub">${lock ? '키는 잠가서 이 브라우저에만 저장돼요.' : '키는 이 창을 닫으면 지워져요. 암호로 잠그면 매번 넣지 않아도 돼요.'} 백업 파일에는 들어가지 않아요.</p>${ACT('저장', gk ? '<button type="button" class="txt" id="g-del">키 지우기</button>' : '')}`, () => { const key = $('#g-key').value.trim(), model = $('#g-model').value.trim().replace(/^models\//, ''); if (!key || !model) return false; setKey({ key, model, paid: !!$('#g-paid').value }); save(); draw(); toast('Gemini를 쓸 준비가 됐어요'); });
+  showDlg(`<h2>구글 Gemini API 키</h2><p>키는 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:inherit;display:inline">구글 AI Studio</a>에서 만들어요. 채팅이나 다른 사람에게는 보여주지 마세요.</p><label>API 키<input id="g-key" type="password" autocomplete="off" required value="${esc(gk?.key || '')}"></label><label>키 종류<select id="g-paid"><option value="">무료 키 (결제 연결 안 함)</option><option value="1" ${gk?.paid ? 'selected' : ''}>유료 키 (결제 연결함)</option></select></label>
+  <p class="err">무료 키로 보낸 내용은 구글이 제품 개선에 쓰고 사람이 읽을 수 있어요. 구글도 무료 키에는 민감한 정보를 넣지 말라고 안내해요. 가계부에는 유료 키를 쓰세요.</p><p class="sub">${lock ? '키는 잠가서 이 브라우저에만 저장돼요.' : '키는 이 창을 닫으면 지워져요. 암호로 잠그면 매번 넣지 않아도 돼요.'} 백업 파일에는 들어가지 않아요.</p>${ACT('다음: 모델 고르기', gk ? '<button type="button" class="txt" id="g-del">키 지우기</button>' : '')}`, () => { const key = $('#g-key').value.trim(); if (!key) return false; setKey({ ...GDEF, ...st.gm, ...(gk ? { model: gk.model, name: gk.name || gk.model } : {}), key, paid: !!$('#g-paid').value }); save(); draw(); modelForm(); });
   if (gk) $('#g-del').onclick = () => { setKey(null); dlg.close(); save(); draw(); toast('키를 지웠어요'); };
 }
+// 모델 카드: 내 키로 쓸 수 있는 목록을 구글에서 받아와 보여줌 (가계부 내용은 보내지 않음)
+const gVer = m => +(m.match(/^gemini-(\d+(?:\.\d+)?)/)?.[1] || 0);
+async function gModels() {
+  let r; try { r = await fetch(G.replace(/\/$/, '') + '?pageSize=1000', { headers: { 'x-goog-api-key': gk.key } }); } catch { throw { code: 'net' }; }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw gErr(r, j);
+  const l = (j.models || []).map(m => ({ id: String(m.name || '').replace(/^models\//, ''), name: String(m.displayName || m.name || '').slice(0, 60), d: String(m.description || '').slice(0, 160), inp: +m.inputTokenLimit || 0, ok: (m.supportedGenerationMethods || []).includes('generateContent') }))
+    .filter(m => m.ok && /^gemini-/.test(m.id) && !/tts|image|live|audio|embed|robotic|computer|transcri|translat|dialog|omni|learn|decision|video|-latest$/i.test(m.id));
+  return l.filter(m => !/-\d{3}$/.test(m.id) || !l.some(x => x.id === m.id.replace(/-\d{3}$/, ''))).sort((a, b) => gVer(b.id) - gVer(a.id) || (a.id < b.id ? -1 : 1));
+}
+async function modelForm() {
+  if (!gk) return keyForm(); const head = '<h2>모델 고르기</h2>', foot = x => `<div class="act">${x}<button type="button" data-act="close">닫기</button></div>`; let gone = false;
+  showDlg(head + '<p role="status">내 키로 쓸 수 있는 모델을 불러오는 중이에요.</p>' + foot(''), () => false, () => { gone = true; });
+  let l; try { l = await gModels(); if (!l.length) throw { code: 'none' }; } catch (e) {
+    if (gone) return; showDlg(head + `<p class="err">${esc(e?.code === 'none' ? '이 키로 쓸 수 있는 모델을 찾지 못했어요.' : AIERR[e?.code] || '모델 목록을 불러오지 못했어요.')}</p>` + foot('<button type="button" class="txt" data-act="gkey">키 다시 넣기</button><button type="button" data-act="gmodel">다시 불러오기</button>'), () => false); return;
+  }
+  if (gone) return;
+  const isMain = m => gVer(m.id) >= 3 && !/preview|exp|-\d{2}-\d{2,4}/.test(m.id), main = l.filter(isMain), rest = l.filter(m => !isMain(m)), best = main.find(m => /-flash$/.test(m.id))?.id; main.sort((a, b) => (b.id === best) - (a.id === best));
+  const card = m => { const lite = /flash-lite/.test(m.id), fl = /-flash/.test(m.id) && !lite, pro = /-pro/.test(m.id), on = m.id === gk.model, tag = m.id === best ? '추천' : lite ? '저렴' : pro ? '꼼꼼' : /preview|exp/.test(m.id) ? '시험판' : '';
+    return `<button type="button" class="mc" data-model="${esc(m.id)}" data-name="${esc(m.name)}" aria-pressed="${on}"><span class="mt"><b>${esc(m.name)}</b><span>${tag ? `<em>${tag}</em> ` : ''}${on ? '<em class="on">사용 중</em>' : ''}</span></span><span>${lite ? '빠르고 요금이 적게 드는 편이에요. 분류처럼 단순한 일에 알맞아요.' : fl ? '분석, 분류, 캡처 읽기를 두루 맡기기 좋아요.' : pro ? '더 꼼꼼하지만 느리고, 요금이 더 들 수 있어요.' : m.d ? esc(m.d) : '구글이 제공하는 모델이에요.'}</span><span class="sub num">${esc(m.id)}</span></button>`; };
+  showDlg(head + `<p class="sub">카드를 누르면 바로 바뀌어요. 요금과 무료 여부는 <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener" style="color:inherit;display:inline">구글 요금표</a>에서 확인하세요.</p><div class="mcs">${(main.length ? main : l).map(card).join('')}</div>${main.length && rest.length ? `<details ${rest.some(m => m.id === gk.model) ? 'open' : ''}><summary style="cursor:pointer;padding:6px 0">이전 모델과 시험판 ${rest.length}개</summary><div class="mcs">${rest.map(card).join('')}</div></details>` : ''}` + foot('<button type="button" class="txt" data-act="gkey">키 바꾸기</button>'), () => false);
+}
+function pickModel(b) { gk = { ...gk, model: b.dataset.model, name: b.dataset.name }; st.gm = { model: gk.model, name: gk.name }; setKey(gk); dlg.close(); save(); draw(); toast(gk.name + '로 바꿨어요'); }
 // ---------- 모을 카드 목록 ----------
 const SITES = { 신한: 'https://www.shinhancard.com', 삼성: 'https://www.samsungcard.com', 현대: 'https://www.hyundaicard.com', KB국민: 'https://www.kbcard.com', 롯데: 'https://www.lottecard.co.kr', 우리: 'https://www.wooricard.com', 하나: 'https://www.hanacard.co.kr', NH농협: 'https://card.nonghyup.com', BC: 'https://www.bccard.com', 씨티: '', 카카오뱅크: '', 토스: '', 케이뱅크: '', IBK기업: '' };
 function wantForm() {

@@ -55,8 +55,11 @@ dialog{border:0;padding:0;width:min(620px,calc(100vw - 24px));max-height:calc(10
 .pv{border-top:1.5px solid var(--ink)}.err{color:light-dark(#b00020,#ff9aa8);font-size:14px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--box);padding:9px 16px;border-radius:8px;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 24px);width:max-content;z-index:9}#toast[hidden]{display:none}#toast button{background:none;border:0;padding:0 4px;text-decoration:underline;flex:none}
 @container(max-width:430px){.h{display:none}}
-@media(min-width:1400px){.cmp .gr td:first-child{white-space:nowrap}}.cmp .gr td{padding-inline:3px}
-@media(min-width:1180px){.s5{grid-column:span 5}.s4{grid-column:span 4}.s3{grid-column:span 3}.fx{height:var(--h);scroll-snap-align:start;scroll-margin:10px}.r1,.r1.fx{height:max(520px,calc(100dvh - 128px));scroll-snap-align:none}html{scroll-snap-type:y proximity;scroll-padding-top:0}header{scroll-snap-align:start}#data{scroll-snap-align:start;scroll-margin:10px}.stack.fx{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.stack.ai{grid-template-rows:minmax(0,1fr) minmax(0,auto)}.stack.sv{grid-template-rows:auto minmax(0,1fr)}.stack.ai #ai{max-height:calc(var(--h)*.5)}}
+@container(min-width:460px){.cmp .gr td:first-child{white-space:nowrap}}.cmp .gr td{padding-inline:3px}
+@media(max-width:1179px){.rw{display:contents}.hd{display:none}}
+.hd{cursor:col-resize;touch-action:none;position:relative;outline-offset:-1px}.hd::before{content:"";position:absolute;inset:0 -3px}.hd::after{content:"";position:absolute;left:3px;width:4px;top:50%;height:44px;margin-top:-22px;border-radius:2px;background:light-dark(#b3c0b8,#46524b);transition:height .12s,margin .12s,background .12s}.hd:hover::after,.hd.on::after{height:120px;margin-top:-60px;background:#2f9e62}.rsz{cursor:col-resize;user-select:none}
+@container(max-width:400px){.cmp :is(th,td):nth-child(2){display:none}}@container(max-width:345px){.cmp :is(th,td):nth-child(5){display:none}}@container(max-width:350px){.half{grid-template-columns:minmax(0,1fr)}}@container(max-width:330px){.ln.fx4{grid-template-columns:minmax(0,1fr) auto auto}.ln.fx4>div:first-child{grid-column:1/-1}}
+@media(min-width:1180px){.rw{grid-column:1/-1;display:grid}.rw>*{grid-column:auto!important}.s5{grid-column:span 5}.s4{grid-column:span 4}.s3{grid-column:span 3}.fx{height:var(--h);scroll-snap-align:start;scroll-margin:10px}.r1,.r1.fx{height:max(520px,calc(100dvh - 128px));scroll-snap-align:none}html{scroll-snap-type:y proximity;scroll-padding-top:0}header{scroll-snap-align:start}#data{scroll-snap-align:start;scroll-margin:10px}.stack.fx{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.stack.ai{grid-template-rows:minmax(0,1fr) minmax(0,auto)}.stack.sv{grid-template-rows:auto minmax(0,1fr)}.stack.ai #ai{max-height:calc(var(--h)*.5)}}
 @media(max-width:1179px){#now{grid-template-columns:repeat(4,minmax(0,1fr))}#last,#flow,#list{grid-column:1/-1}.p .bd{max-height:max(460px,75dvh)}#last .bd,#flow .bd,#data .bd{max-height:none}#list{order:1}#data{order:2}.d4{grid-template-columns:repeat(2,minmax(0,1fr))}#monthly .bd{height:190px;flex:none}}
 @media(max-width:639px){#now{grid-template-columns:repeat(2,minmax(0,1fr))}.p,.stack{grid-column:1/-1}.half,.d4,.g2{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -485,6 +488,24 @@ const P = (id, title, right, body, c = '') => `<section id="${id}" class="p ${c}
 const tree = (l, max = 99, one = '건') => { const g = {}; l.forEach(x => (g[x.cat || '기타'] ||= []).push(x)); return Object.entries(g).map(([c, v]) => [c, v.sort((x, y) => y.a - x.a), E.sum(v.map(x => x.a))]).sort((x, y) => y[2] - x[2]).map(([c, v, t]) => { const cut = v.length > max + 1 ? max : v.length, rest = v.slice(cut); return `<li class="sg"><div class="ln"><h4>${esc(c)} <span class="sub">${v.length}${one}</span></h4>${won(t)}</div><ul>${v.slice(0, cut).map(x => x.h).join('')}</ul>${rest.length ? `<details><summary class="ln"><div>그 밖 ${rest.length}${one}</div>${won(E.sum(rest.map(x => x.a)))}</summary><ul>${rest.map(x => x.h).join('')}</ul></details>` : ''}</li>`; }).join(''); };
 // 한 달 생활비를 가게별로 합침
 const shops = m => { const o = {}; R.txs.forEach(t => { if (t.kind === '생활' && t.d.startsWith(m)) { const x = o[t.cat + '|' + t.m] ||= { cat: t.cat, m: t.m, a: 0, n: 0 }; x.a += t.a; x.n++; } }); return Object.values(o).map(x => ({ ...x, h: ln(`${esc(x.m)}${x.n > 1 ? ` <span class="sub num">${x.n}번</span>` : ''}`, x.a) })); };
+// 같은 줄 칸의 너비 비율. 화면 크기마다 다르니 기기에만 저장
+const W0 = [[4, 4, 4], [4, 4, 4], [4, 5, 3]], WK = 'household-spend-w', WMIN = 270; let W = W0.map(a => [...a]);
+try { const v = JSON.parse(localStorage.getItem(WK)); if (Array.isArray(v) && v.length === 3 && v.every(a => Array.isArray(a) && a.length === 3 && a.every(n => n > 0 && n < 12))) W = v; } catch {}
+const colW = i => W[i].map(n => `minmax(0,${n}fr)`).join(' 10px '), saveW = () => { try { localStorage.setItem(WK, JSON.stringify(W)); } catch {} };
+const rowW = (i, ...c) => `<div class="rw" data-row="${i}" style="grid-template-columns:${colW(i)}">${c[0]}${hdl(i, 0)}${c[1]}${hdl(i, 1)}${c[2]}</div>`;
+const hdl = (i, k) => `<div class="hd" role="separator" aria-orientation="vertical" tabindex="0" data-hd="${i}${k}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(W[i][k] / (W[i][k] + W[i][k + 1]) * 100)}" aria-label="${['왼쪽 칸과 가운데 칸', '가운데 칸과 오른쪽 칸'][k]} 너비 조절" title="끌어서 너비 조절, 두 번 누르면 처음 크기"></div>`;
+function sizeW(h, px, from) { // 손잡이 양옆 두 칸만 px만큼 주고받음
+  const i = +h.dataset.hd[0], k = +h.dataset.hd[1], row = h.parentElement, u = (row.clientWidth - 20) / E.sum(from), sum = from[k] + from[k + 1], lo = Math.min(WMIN / u, sum / 2);
+  const a = Math.min(sum - lo, Math.max(lo, from[k] + px / u)); W[i] = [...from]; W[i][k] = +a.toFixed(4); W[i][k + 1] = +(sum - a).toFixed(4);
+  row.style.gridTemplateColumns = colW(i); h.setAttribute('aria-valuenow', Math.round(a / sum * 100));
+}
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest?.('.hd'); if (!h || e.button) return; e.preventDefault(); h.classList.add('on'); const x = e.clientX, from = [...W[+h.dataset.hd[0]]]; let moved = false; h.setPointerCapture(e.pointerId); document.body.classList.add('rsz');
+  const mv = v => { if (moved || Math.abs(v.clientX - x) > 2) { moved = true; sizeW(h, v.clientX - x, from); } }, end = () => { h.removeEventListener('pointermove', mv); document.body.classList.remove('rsz'); h.classList.remove('on'); if (moved) saveW(); };
+  h.addEventListener('pointermove', mv); h.addEventListener('lostpointercapture', end, { once: true });
+});
+document.addEventListener('dblclick', e => { const h = e.target.closest?.('.hd'); if (h) { const i = +h.dataset.hd[0]; sizeW(h, 0, W0[i]); h.parentElement.querySelectorAll('.hd').forEach(x => sizeW(x, 0, W0[i])); saveW(); } });
+document.addEventListener('keydown', e => { const h = e.target.closest?.('.hd'), d = { ArrowLeft: -24, ArrowRight: 24 }[e.key]; if (h && d) { e.preventDefault(); sizeW(h, d, [...W[+h.dataset.hd[0]]]); saveW(); } });
 const nmB = r => r.id ? `<button class="nm" ${r.id.startsWith('m:') ? `data-man="${esc(r.id.slice(2))}"` : `data-edit="${esc(r.id)}"`}>${esc(r.name)}</button>` : esc(r.name);
 const row0 = (n, t) => `<tr><td colspan="${n}" class="empty" style="text-align:left">${t}</td></tr>`;
 function draw() {
@@ -496,7 +517,7 @@ function draw() {
   $('#acct').textContent = lock ? '로그아웃' : '암호로 잠그기'; $('#newf').hidden = !(LOCAL && dir && !dirOk); setSync(syncMsg);
   $('#note').hidden = !isSample; $('#nav').innerHTML = SECS.map(([k, n]) => `<a href="#${k}">${n}</a>`).join('');
   const pos = [...document.querySelectorAll('.p')].map(p => [p.id, p.querySelector('.bd').scrollTop]); // 구역 안 스크롤 위치 유지
-  $('#app').innerHTML = V.now() + V.last() + `<div class="stack sv s4 fx r1">${V.save()}${V.cut()}</div>` + V.comp() + V.fixed() + V.flow() + `<div class="stack s4 fx">${V.monthly()}${V.installment()}</div>` + `<div class="stack ai s4 fx">${V.sched()}${V.ai()}</div>` + V.list() + `<div class="stack s3 fx">${V.living()}${V.occasional()}</div>` + V.data();
+  $('#app').innerHTML = V.now() + rowW(0, V.last(), `<div class="stack sv s4 fx r1">${V.save()}${V.cut()}</div>`, V.comp()) + rowW(1, V.fixed(), V.flow(), `<div class="stack s4 fx">${V.monthly()}${V.installment()}</div>`) + rowW(2, `<div class="stack ai s4 fx">${V.sched()}${V.ai()}</div>`, V.list(), `<div class="stack s3 fx">${V.living()}${V.occasional()}</div>`) + V.data();
   pos.forEach(([id, y]) => { if (y) { const b = document.querySelector('#' + id + ' .bd'); if (b) b.scrollTop = y; } });
 }
 const V = {

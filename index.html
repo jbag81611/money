@@ -127,6 +127,7 @@ const Engine = (() => {
     status: { want: ['취소여부', '승인상태', '승인구분', '매입상태', '이용상태', '거래상태', '매출상태', '상태', '취소'], not: /금액|일자|일시|취소일/ },
     income: { want: ['입금액', '입금금액', '맡기신금액', '입금'], not: /일|은행/ },
     approval: { want: ['승인번호'], not: /^$/ },
+    time: { want: ['시간', '이용시간', '승인시간', '거래시간', '이용시각', '승인시각', '거래시각'], not: /일시|일자|날짜/ },
     type: { want: ['타입', '수입지출', '수입/지출'], not: /^$/ }
   };
   const pick = (cells, f) => {
@@ -169,6 +170,17 @@ const Engine = (() => {
     } else return null;
     if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
     return `${y}-${p2(mo)}-${p2(d)}`;
+  }
+  // 결제 시각: 시간 칸이나 날짜 칸에 같이 적힌 시각. 없으면 빈 글자
+  function toTime(v, dv) {
+    for (const x of [v, dv]) {
+      if (x == null || x === '') continue; if (x instanceof Date) { const h = x.getHours(), k = x.getMinutes(); if (h || k) return p2(h) + ':' + p2(k); continue; }
+      const s = String(x).trim(); let m = s.match(/(오전|오후|AM|PM)?\s*(\d{1,2})\s*[:시]\s*(\d{2})/i);
+      if (m) { let h = +m[2]; if (/오후|PM/i.test(m[1] || '') && h < 12) h += 12; if (/오전|AM/i.test(m[1] || '') && h === 12) h = 0; if (h < 24 && +m[3] < 60) return p2(h) + ':' + m[3]; continue; }
+      if (/^\d*\.\d+(e-\d+)?$/i.test(s) && (+s > 36000 || +s < 1 && x === v)) { const k = Math.round((+s % 1) * 1440) % 1440; if (k) return p2(Math.floor(k / 60)) + ':' + p2(k % 60); }
+      else if (x === v && /^\d{6}$/.test(s) && +s.slice(0, 2) < 24 && +s.slice(2, 4) < 60) return s.slice(0, 2) + ':' + s.slice(2, 4);
+    }
+    return '';
   }
   function toNum(v) {
     if (typeof v === 'number') return Math.round(v);
@@ -214,6 +226,7 @@ const Engine = (() => {
       if (!a || !m) { bad++; continue; }
       const { n, round } = toInst(at(r, 'inst'), at(r, 'round'));
       const t = { id: uid(), d, m, a, c: cardLabel(at(r, 'card'), opt.card), o: opt.owner || '', f: opt.fid || '' };
+      const h = toTime(at(r, 'time'), at(r, 'date')); if (h) t.h = h;
       if (n && a > 0) { t.n = n; if (billed && round) { t.a = a * n; t.e = 1; est++; } }
       if (x) t.x = x;
       const st = String(at(r, 'status') ?? '').replace(/\s/g, ''), ap = String(at(r, 'approval') ?? '').trim();
@@ -250,7 +263,7 @@ const Engine = (() => {
     };
     for (const t of inc) {
       const hit = (idx.get(t.d) || []).find(o => same(o, t));
-      if (hit) { used.add(hit.id); dup++; if (t.n && !hit.n) { hit.n = t.n; up++; } if (t.i0 && !hit.i0) hit.i0 = t.i0; if (hit.e && !t.e) { hit.a = t.a; delete hit.e; } }
+      if (hit) { used.add(hit.id); dup++; if (t.n && !hit.n) { hit.n = t.n; up++; } if (t.i0 && !hit.i0) hit.i0 = t.i0; if (t.h && !hit.h) hit.h = t.h; if (hit.e && !t.e) { hit.a = t.a; delete hit.e; } }
       else add.push(t);
     }
     return { all: old.concat(add), added: add.length, dup, up };
@@ -263,13 +276,13 @@ const Engine = (() => {
       if (!c || !v) return; const a = toNum(v.replace(/원.*$/, ''));
       if (/^이용금액/.test(k)) { if (a > 0) c.tot = a; } else if (/^청구금액/.test(k)) { if (a > 0) c.a = a; } else if (/^결제.*일$/.test(k)) { const d = dt(v); if (d) c.due = d.slice(0, 7); }
     };
-    const end = () => { if (c && c.m && c.n >= 2 && c.n <= 60 && (c.a || c.tot)) { const o = { d: c.d, m: c.m, a: c.a || Math.floor(c.tot / c.n), n: c.n, round: c.round || 0 }; if (c.tot && (!c.a || Math.abs(c.a * c.n - c.tot) <= c.tot * .1)) o.tot = c.tot; if (!o.round) o.start = c.due || ymAdd(c.d.slice(0, 7), 1); if (o.round <= o.n) out.push(o); } c = null; lab = ''; };
+    const end = () => { if (c && c.m && c.n >= 2 && c.n <= 60 && (c.a || c.tot)) { const o = { d: c.d, h: c.h, m: c.m, a: c.a || Math.floor(c.tot / c.n), n: c.n, round: c.round || 0 }; if (c.tot && (!c.a || Math.abs(c.a * c.n - c.tot) <= c.tot * .1)) o.tot = c.tot; if (!o.round) o.start = c.due || ymAdd(c.d.slice(0, 7), 1); if (o.round <= o.n) out.push(o); } c = null; lab = ''; };
     for (let l of String(text).normalize('NFKC').split(/[\n\r\t]+/)) {
       l = l.replace(/^[\s*•·\-]+/, '').trim(); if (!l) continue; let m;
       if ((m = l.match(/^(이용금액|청구금액|수수료|결제\s*후\s*잔액|할부가격|환율|승인번호|매입일|결제\s*\(?\s*예정\s*\)?\s*일|결제일)\s*(?:\(현지금액\))?\s*:?\s*(.*)$/))) { lab = m[1].replace(/\s/g, ''); if (m[2]) { put(lab, m[2]); lab = ''; } continue; }
       if (lab && /^[\d.,:\-\s]+원?$/.test(l)) { put(lab, l); lab = ''; continue; }
-      if ((m = l.match(/^(\d{4}\s*[.\-\/]\s*\d{1,2}\s*[.\-\/]\s*\d{1,2})\.?(\s+\d{1,2}:\d{2}(:\d{2})?)?$/))) { end(); const d = dt(m[1]); if (d) c = { d }; continue; }
-      if (!c || /^\d{1,2}:\d{2}/.test(l) || /^이용정보$|^상세내용|개월수\s*변경/.test(l)) continue;
+      if ((m = l.match(/^(\d{4}\s*[.\-\/]\s*\d{1,2}\s*[.\-\/]\s*\d{1,2})\.?(\s+\d{1,2}:\d{2}(:\d{2})?)?$/))) { end(); const d = dt(m[1]); if (d) c = { d, h: toTime(m[2]) }; continue; }
+      if (c && /^\d{1,2}:\d{2}/.test(l)) { c.h = toTime(l); continue; } if (!c || /^이용정보$|^상세내용|개월수\s*변경/.test(l)) continue;
       if ((m = l.match(/(\d{1,2})\s*회차\s*\/\s*(\d{1,2})\s*개월/))) { c.round = +m[1]; c.n = +m[2]; continue; }
       if ((m = l.match(/할부\s*\(?\s*(\d{1,2})\s*\)?\s*개월/))) { c.n = +m[1]; continue; }
       if (!c.m && !/^(본인|가족)\s*\d{4}/.test(l)) c.m = l.replace(/\s+/g, ' ');
@@ -526,8 +539,10 @@ let tt; function toast(m, u) { const t = $('#toast'); t.innerHTML = `<span>${esc
 const P = (id, title, right, body, c = '') => `<section id="${id}" class="p ${c}"><div class="bar"><h2>${title}</h2><span>${right}</span></div><div class="bd">${body}</div></section>`, ln = (a, n) => `<li class="ln"><div>${a}</div>${won(n)}</li>`;
 // 종류별 묶음: [{cat, a, h}] → 종류 제목(합계) 아래에 항목. max를 넘는 작은 항목은 접어 둠
 const tree = (l, max = 99, one = '건') => { const g = {}; l.forEach(x => (g[x.cat || '기타'] ||= []).push(x)); return Object.entries(g).map(([c, v]) => [c, v.sort((x, y) => y.a - x.a), E.sum(v.map(x => x.a))]).sort((x, y) => y[2] - x[2]).map(([c, v, t]) => { const cut = v.length > max + 1 ? max : v.length, rest = v.slice(cut); return `<li class="sg"><div class="ln"><h4>${esc(c)} <span class="sub">${v.length}${one}</span></h4>${won(t)}</div><ul>${v.slice(0, cut).map(x => x.h).join('')}</ul>${rest.length ? `<details><summary class="ln"><div>그 밖 ${rest.length}${one}</div>${won(E.sum(rest.map(x => x.a)))}</summary><ul>${rest.map(x => x.h).join('')}</ul></details>` : ''}</li>`; }).join(''); };
+// 누르면 언제 어디서 썼는지 보여주는 이름 버튼
+const detB = (name, kind, m, card = '', g = '') => `<button class="nm" data-det="${esc(name)}" data-dk="${kind}" data-dm="${m}" data-dc="${esc(card)}" data-dg="${esc(g)}" title="언제 썼는지 보기">${esc(name)}</button>`;
 // 한 달 생활비를 가게별로 합침
-const shops = m => { const o = {}; R.txs.forEach(t => { if (t.kind === '생활' && t.d.startsWith(m)) { const x = o[t.cat + '|' + t.m] ||= { cat: t.cat, m: t.m, a: 0, n: 0 }; x.a += t.a; x.n++; } }); return Object.values(o).map(x => ({ ...x, h: ln(`${esc(x.m)}${x.n > 1 ? ` <span class="sub num">${x.n}번</span>` : ''}`, x.a) })); };
+const shops = m => { const o = {}; R.txs.forEach(t => { if (t.kind === '생활' && t.d.startsWith(m)) { const x = o[t.cat + '|' + t.m] ||= { cat: t.cat, m: t.m, a: 0, n: 0 }; x.a += t.a; x.n++; } }); return Object.values(o).map(x => ({ ...x, h: ln(`${detB(x.m, '생활', m, '', x.cat)}${x.n > 1 ? ` <span class="sub num">${x.n}번</span>` : ''}`, x.a) })); };
 // 같은 줄 칸의 너비 비율. 화면 크기마다 다르니 기기에만 저장
 const W0 = [[4, 4, 4], [4, 4, 4], [4, 5, 3]], WK = 'household-spend-w', WMIN = 270; let W = W0.map(a => [...a]);
 try { const v = JSON.parse(localStorage.getItem(WK)); if (Array.isArray(v) && v.length === 3 && v.every(a => Array.isArray(a) && a.length === 3 && a.every(n => n > 0 && n < 12))) W = v; } catch {}
@@ -573,7 +588,7 @@ const V = {
   },
   last() {
     const m = lastM(); if (!m) return P('last', '지난달 사용기록', '', '<p class="empty">지난달 내역이 아직 없어요. 지난달이 들어 있는 파일을 넣으면 채워져요.</p>', 's4 fx r1');
-    const b = R.byMonth[m], all = R.flow(m).flatMap(s => s.rows.map(r => ({ ...r, c: s.name }))), box = (k, t) => { const l = all.filter(r => r.kind === k).sort((x, y) => y.a - x.a), h = r => ln(nmB(r) + (r.cnt > 1 ? ` <span class="num">${r.cnt}번</span>` : '') + ` <span class="sub">${esc(r.c)}</span>`, r.a); return `<h3 class="gh"><span><i style="background:${COL[k]}"></i>${t}</span>${won(b.kind[k])}</h3><ul>${(k === '할부' ? l.map(h).join('') : k === '생활' ? tree(shops(m), 3, '곳') : tree(l.map(r => ({ cat: r.cat, a: r.a, h: h(r) })))) || '<li class="empty">없어요.</li>'}</ul>`; };
+    const b = R.byMonth[m], all = R.flow(m).flatMap(s => s.rows.map(r => ({ ...r, c: s.name }))), box = (k, t) => { const l = all.filter(r => r.kind === k).sort((x, y) => y.a - x.a), h = r => ln(detB(r.name, k, m, r.c) + (r.cnt > 1 ? ` <span class="num">${r.cnt}번</span>` : '') + ` <span class="sub">${esc(r.c)}</span>`, r.a); return `<h3 class="gh"><span><i style="background:${COL[k]}"></i>${t}</span>${won(b.kind[k])}</h3><ul>${(k === '할부' ? l.map(h).join('') : k === '생활' ? tree(shops(m), 3, '곳') : tree(l.map(r => ({ cat: r.cat, a: r.a, h: h(r) })))) || '<li class="empty">없어요.</li>'}</ul>`; };
     return P('last', `지난달 사용기록 (${mS(m)})`, won(b.tot), `<div class="half"><div>${box('고정', '고정지출비')}</div><div>${box('할부', '할부')}${box('간헐', '간헐')}${box('생활', '생활')}</div></div>`, 's4 fx r1');
   },
   cut() {
@@ -701,7 +716,7 @@ function putInst(x, c, o, used = new Set()) {
   const dm = t => E.ymNum(t.i0 || t.d) - E.ymNum(start), day = t => Math.abs(new Date(t.d) - new Date(x.d)) <= 3 * 864e5, when = t => x.d && !(t.e && t.d.endsWith('-01')) ? day(t) : Math.abs(dm(t)) <= 1;
   const hit = st.txs.find(t => who(t) && t.n === n && nm(t) && when(t) && near(t.a, tot, .01)) || st.txs.find(t => who(t) && when(t) && near(t.a, tot, .03) && (nm(t) || !t.n && t.a >= 50000)); let cut = 0;
   st.txs.forEach(t => { if (t !== hit && who(t) && !t.n && t.k !== '제외' && nm(t) && dm(t) >= 0 && dm(t) < n && near(t.a, per, .02)) { t.k = '제외'; cut++; } }); // 매달 청구로 이미 들어온 줄은 두 번 세지 않게
-  if (hit) { if (hit.e && x.d) hit.d = x.d; hit.n = n; hit.k = '할부'; hit.i0 = start; used.add(hit.id); } else { const t = { id: E.uid(), d: x.d || start + '-01', m, a: tot, c: c || '카드 미지정', o, f: '', n, i0: start }; if (!x.tot) t.e = 1; st.txs.push(t); used.add(t.id); }
+  if (hit) { if (hit.e && x.d) hit.d = x.d; if (x.h && !hit.h) hit.h = x.h; hit.n = n; hit.k = '할부'; hit.i0 = start; used.add(hit.id); } else { const t = { id: E.uid(), d: x.d || start + '-01', m, a: tot, c: c || '카드 미지정', o, f: '', n, i0: start }; if (!x.tot) t.e = 1; if (x.h) t.h = x.h; st.txs.push(t); used.add(t.id); }
   return { hit: !!hit, cut };
 }
 // 명세서 할부 목록을 붙여넣거나(글) 캡처에서 읽은 목록(pre)으로 한꺼번에 넣기
@@ -718,6 +733,24 @@ function instMulti(pre) {
     const pv = () => { if (!pre) l = E.parseInst($('#b-t').value); $('#b-err').hidden = true; const b = $('#b-m').value, on = l.filter(x => from(x, b) <= b), nx = l.length - on.length; $('#b-pv').innerHTML = l.length ? `<p><b>${l.length}건, ${mS(b)}에 ${won(E.sum(on.map(x => x.a)))}</b> <span class="sub">${nx ? `아직 안 낸 ${nx}건은 뺀 금액` : '명세서 합계와 같은지 보세요'}</span></p><ul class="pv">${l.map(x => `<li class="row"><span>${esc(x.m)} <span class="sub">${x.d ? x.d.slice(2).replaceAll('-', '.') + ', ' : ''}${x.start ? `${x.n}개월, ${mL(x.start)}부터` : `${x.n}개월 중 ${x.round}회차`}</span></span>${won(x.a)}</li>`).join('')}</ul>` : ''; };
     if (!pre) $('#b-t').oninput = pv; $('#b-m').onchange = pv; pv();
   });
+}
+// 상세정보: 그 달에 이 가게에서 쓴 것을 날짜별로
+function detail(name, kind, m, card, g) {
+  const day = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${'일월화수목금토'[new Date(d + 'T12:00').getDay()]})`, where = t => meta(t.c, t.o), row = (a, b, n) => `<li class="row"><div><b>${a}</b><div class="sub">${b}</div></div>${won(n)}</li>`;
+  const all = R.txs.filter(t => t.m === name && t.kind === kind && (!card || t.c === card) && (!g || t.cat === g)); let body = '', id = all[0]?.id || '', cat = all[0]?.cat || '', tot = 0;
+  if (kind === '할부') {
+    const l = R.inst.filter(i => i.name === name && (!card || i.card === card) && i.at(m)); id = l[0]?.id || id; cat = l[0]?.cat || cat; tot = E.sum(l.map(i => i.at(m)));
+    body = `<h3 class="gh"><span>할부 ${l.length}건</span>${won(tot)}</h3><ul>${l.map(i => { const t = st.txs.find(x => x.id === i.id) || {}, k = E.ymNum(m) - E.ymNum(i.start) + 1; return row(t.e && t.d.endsWith('-01') ? '산 날짜는 몰라요' : `${t.d.slice(0, 4)}년 ${day(t.d)} ${t.h || ''}에 결제`.replace(/ +에/, '에'), `${where(t)}<br>총 ${i.total.toLocaleString()}원${i.est ? ' (추정)' : ''}, ${i.n}개월 중 ${k}회차, ${mL(i.end)}에 끝남`, i.at(m)); }).join('')}</ul>`;
+  } else {
+    const l = all.filter(t => t.d.startsWith(m)).sort((a, b) => (a.d + (a.h || '')).localeCompare(b.d + (b.h || ''))), man = kind === '고정' ? (st.manual || []).filter(r => r.name === name && (!card || (r.card || '계좌이체·현금') === card)) : [], hasH = l.some(t => t.h); if (l.length) { id = l.at(-1).id; cat = l.at(-1).cat; }
+    tot = E.sum(l.map(t => t.a)) + E.sum(man.map(r => r.amt)); cat ||= man[0]?.cat || '';
+    body = `<h3 class="gh"><span>${mS(m)}에 ${l.length + man.length}번</span>${won(tot)}</h3><ul>${l.map(t => row(`${day(t.d)}${t.h ? ' ' + t.h : ''}`, where(t), t.a)).join('')}${man.map(r => row(r.day ? `매달 ${r.day}일` : '날짜 안 정함', `${meta(r.card || '계좌이체·현금', r.owner)}, 직접 넣은 고정지출`, r.amt)).join('')}</ul>${l.length && !hasH ? '<p class="sub" style="font-size:12px">가져온 파일에 결제 시간이 없어서 날짜만 나와요.</p>' : ''}`;
+    if (!id && man[0]) id = 'm:' + man[0].id;
+    const h = {}; all.forEach(t => { const k = t.d.slice(0, 7), x = h[k] ||= [0, 0]; x[0] += t.a; x[1]++; }); const ms = Object.keys(h).sort().filter(k => k <= m).slice(-6).reverse();
+    if (ms.length > 1) { const mx = Math.max(...ms.map(k => h[k][0]), 1); body += `<h3 class="gh"><span>달마다 쓴 돈</span></h3><ul>${ms.map(k => `<li style="padding:3px 0"><div class="ln" style="border:0;padding:0"><div>${mL(k)} <span class="sub">${h[k][1]}번</span></div>${won(h[k][0])}</div><span class="track"><i style="width:${Math.max(0, h[k][0]) / mx * 100}%;background:${COL[kind]}"></i></span></li>`).join('')}</ul>`; }
+  }
+  const edit = isSample && !id ? '' : id.startsWith('m:') ? `<button type="button" data-man="${esc(id.slice(2))}">수정</button>` : id ? `<button type="button" data-edit="${esc(id)}">분류 바꾸기</button>` : '';
+  showDlg(`<h2>${esc(name)}</h2><p class="sub">${meta(cat, kind)}</p><div>${body}</div>${kind === '고정' ? '' : `<p class="sub" style="font-size:13px"><a href="https://map.naver.com/p/search/${encodeURIComponent(name)}" target="_blank" rel="noopener noreferrer" style="color:inherit">네이버 지도에서 위치 찾기</a> (가게 이름만 네이버로 보내요)</p>`}<div class="act">${edit}<button class="go" value="ok">닫기</button></div>`, () => true);
 }
 function instForm() { // 토스나 명세서에서 본 할부를 직접 넣기
   showDlg(`<h2>할부 직접 추가</h2><p class="sub">토스, 카드 앱, 명세서에 나온 대로 넣으세요.</p><label>어디서 샀나요<input id="n-name" required placeholder="예: 하이마트"></label><div class="g2"><label>매달 내는 금액(원)<input id="n-per" required inputmode="numeric"></label><label>전체 개월 수<input id="n-n" type="number" inputmode="numeric" min="2" max="60" required></label><label>이번 달까지 낸 횟수<input id="n-paid" type="number" inputmode="numeric" min="0" max="60" required></label><label>카드${pickCard('n-card', '', 'n-own')}</label><label>쓰는 사람 (선택)<input id="n-own" value="${esc(own)}"></label></div><p class="err" id="n-err" hidden></p>${ACT('추가')}`, () => {
@@ -832,7 +865,7 @@ document.addEventListener('click', e => {
   else if (d.plan) { planYm = d.plan; draw(); $('#planym').focus({ preventScroll: true }); if (innerWidth < 1180) go('sched'); }
   else if (d.act === 'gcon') reGoogle(); else if (d.act === 'acct') lock ? logout() : joinForm(); else if (d.act === 'leave') GOOG ? wipeG() : leave(); else if (d.act === 'aicut') aiCut().catch(e => toast(e.message)); else if (d.act === 'linkdir') linkDir(); else if (d.act === 'wakedir') wakeDir(); else if (d.act === 'rescan') { st.scan = {}; scan(true); }
   else if (d.ym) { ym = d.ym; draw(); document.querySelector(`.cols [data-ym="${ym}"]`)?.focus({ preventScroll: true }); }
-  else if (d.edit) editTx(d.edit); else if (d.man) manForm(d.man); else if (d.card) cardForm(d.card);
+  else if (d.det) detail(d.det, d.dk, d.dm, d.dc, d.dg); else if (d.edit) editTx(d.edit); else if (d.man) manForm(d.man); else if (d.card) cardForm(d.card);
   else if (d.delf) ask('이 파일의 내역을 뺄까요?', '이 파일로 들어온 결제만 사라져요.', '빼기', () => { push(); st.txs = st.txs.filter(t => t.f !== d.delf); st.files = st.files.filter(f => f.id !== d.delf); commit('뺐어요'); });
   else if (d.act === 'undo') undo(); else if (d.act === 'close') dlg.close(); else if (d.act === 'addman') manForm(); else if (d.act === 'want') wantForm(); else if (d.act === 'income') incomeForm();
   else if (d.end) { push(); const n = new Date(), f = R.fixed.find(f => f.key === d.end); (st.ended ||= {})[d.end] = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, 0)}-${String(n.getDate()).padStart(2, 0)}`; delete st.cuts[d.end]; commit(`${f?.name || '항목'}: 이제 안 나가는 것으로 계산해요`); }

@@ -1088,17 +1088,19 @@ const dbStore = db => { const D = p => db.doc('vault/' + p), meta = async () => 
   clear: async () => { const m = await meta(); if (!m) return; await D('meta').delete(); for (let i = 0; i < m.n; i++) await D(m.gen + '-' + i).delete().catch(() => {}); } }; };
 const SAVEF = '지출정리_저장.json', dirStore = h => { const read = async () => { try { return JSON.parse(await (await (await h.getFileHandle(SAVEF)).getFile()).text()); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; } }; return { read, time: async () => (await read())?.t || 0, write: async b => { const w = await (await h.getFileHandle(SAVEF, { create: true })).createWritable(); await w.write(JSON.stringify(b)); await w.close(); }, clear: () => h.removeEntry(SAVEF).catch(() => {}) }; };
 let store = null, seenT = 0, pushT = 0, dirty = false, syncMsg = '', dir = null, dirOk = false;
-const setSync = m => { syncMsg = m; $('#gcon').hidden = !(GOOG && lock && !store); const e = $('#sync'); if (e) e.textContent = m; };
+const setSync = m => { syncMsg = m; $('#gcon').hidden = !(GOOG && lock && !store); const e = $('#sync'); if (e) { e.textContent = m; e.title = m.startsWith('저장됨') ? WHERE : ''; } };
 const sameKey = o => lock && o?.salt === b64(lock.salt), openWith = async (o, l) => JSON.parse(await plain(o, l.key));
 const byId = (a = [], b = []) => [...a, ...b.filter(x => !a.some(y => y.id === x.id))];
 const join = (o, n) => ({ ...o, ...n, txs: E.merge(o.txs || [], n.txs || []).all, rules: { ...o.rules, ...n.rules }, cuts: { ...o.cuts, ...n.cuts }, manual: byId(n.manual, o.manual), files: byId(n.files, o.files), want: byId(n.want, o.want), income: byId(n.income, o.income), need: { ...o.need, ...n.need }, trim: { ...o.trim, ...n.trim }, goal: { ...o.goal, ...n.goal }, ended: { ...o.ended, ...n.ended }, scan: { ...o.scan, ...n.scan }, forms: { ...o.forms, ...n.forms } });
 const ls = (k, v) => { try { return v === undefined ? localStorage.getItem(KEY + k) : v === null ? localStorage.removeItem(KEY + k) : localStorage.setItem(KEY + k, v); } catch { return null; } };
 const setSeen = t => { seenT = t; ls('-b', t); }; // 마지막으로 맞춘 시점. 이 뒤에 다른 기기가 저장했으면 합침
-function later() { if (!lock) return; dirty = true; ls('-p', 1); if (!store) return GOOG && setSync('구글에 아직 저장 안 됨'); setSync('저장 중'); clearTimeout(pushT); pushT = setTimeout(flush, 900); }
+// 바뀔 때마다 바로 저장. 저장하는 동안 또 바뀌면 끝나자마자 이어서 저장
+function later() { if (!lock) return; dirty = true; ls('-p', 1); if (GOOG) renew(); if (!store) return GOOG && setSync('구글에 아직 저장 안 됨'); setSync('저장 중'); clearTimeout(pushT); pushT = setTimeout(flush, 60); }
+const savedAt = () => { const d = new Date(); return '저장됨 ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
 let flying = null; function flush() { clearTimeout(pushT); return flying = (flying || Promise.resolve()).then(async () => {
   if (!lock || !store || !dirty) return; try {
     if (await store.time() > seenT) { const o = await store.read(); if (o && !sameKey(o)) return setSync('저장 안 됨: 다른 암호로 저장된 내역이 있어요. 로그아웃 후 다시 로그인하세요.'); if (o) { setSeen(o.t); st = join(await openWith(o, lock), st); st.t = Math.max(Date.now(), seenT + 1); await writeLocal(); draw(); } }
-    dirty = false; const b = JSON.parse(await seal(JSON.stringify(bare(st)))); await store.write(b); setSeen(b.t); if (!dirty) { ls('-p', null); setSync(WHERE); }
+    dirty = false; const b = JSON.parse(await seal(JSON.stringify(bare(st)))); await store.write(b); setSeen(b.t); if (!dirty) { ls('-p', null); setSync(savedAt()); }
   } catch (e) { console.warn(e); dirty = true; if (GOOG && !store) return; setSync(e?.code === 'quota_exceeded' ? '계정 저장 공간이 가득 찼어요' : '아직 저장 못 함, 이 기기에만 있음'); } }); }
 async function pull() { if (!lock || !store || dirty || dlg.open || !ready) return; try { if (await store.time() <= seenT) return; const o = await store.read(); if (!o) return; if (!sameKey(o)) return setSync('다른 기기에서 암호가 바뀌었어요. 다시 로그인하세요.'); st = { ...EMPTY(), ...await openWith(o, lock) }; isSample = false; setSeen(o.t); await writeLocal(); draw(); setSync('다른 기기의 내역을 받아왔어요'); } catch (e) { console.warn(e); } }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (dirty) flush(); } else { pull(); scan(); } });
@@ -1147,7 +1149,7 @@ async function scan(say) {
   if (!news.length) { if (say) toast('폴더에 새 파일이 없어요'); return; }
   await take(news, true); st.scan ||= {}; news.forEach(f => st.scan[f.name] = sig(f)); save();
 }
-setInterval(() => { scan(); pull(); }, 30000);
+const retry = () => { if (dirty && store && ready) flush(); }; setInterval(() => { scan(); retry(); pull(); }, 30000); addEventListener('online', retry); addEventListener('pagehide', retry);
 
 const enter = async (s, d) => {
   if (s?.v === 1) { st = { ...EMPTY(), ...s }; isSample = false; } else { st = { ...EMPTY(), txs: E.sample(), income: [{ id: 's', name: '예시 월급', amt: 4200000, owner: '' }] }; isSample = true; }
@@ -1214,11 +1216,21 @@ let upP = false; // 아이디 정보를 드라이브에 올려야 함
 async function attach() { // 가진 연결로 드라이브에 다시 붙음
   const s = driveStore(), f = await s.raw(), me = b64(lock.salt), was = gmail; await who(); const other = was && gmail && was !== gmail; if (was) gmail = was;
   if (other || (f ? f.s !== me : head?.s !== me || head.saved)) { tok = ''; keepSess(); throw Error(f || other ? '다른 구글 계정이에요. 처음 로그인한 계정을 골라 주세요.' : '이 구글 계정에는 저장된 내역이 없어요. 처음 로그인한 계정을 골라 주세요.'); }
-  if (f) head = { k: f.k, s: f.s, saved: 1, p: head?.p }; if (syncP(f) && !isSample) { dirty = true; ls('-p', 1); } store = s; keepSess(); draw(); setSync(isSample ? '구글에 연결됨' : '구글 드라이브에 저장됨'); if (dirty) await flush(); else await pull();
+  if (f) head = { k: f.k, s: f.s, saved: 1, p: head?.p }; if (syncP(f) && !isSample) { dirty = true; ls('-p', 1); } store = s; keepSess(); draw(); setSync(isSample ? '구글에 연결됨' : dirty ? '저장 중' : '구글 드라이브에 저장됨'); if (dirty) await flush(); else await pull();
 }
-async function reGoogle() { // 끊긴 연결 다시 잇기
-  try { tok = await askTok(); await attach(); toast('구글에 연결했어요'); }
-  catch (e) { toast(/[가-힣]/.test(e.message) ? e.message : '구글에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+// 구글 연결은 약 1시간마다 끝남. 끝난 뒤 내용을 바꾸면 그 클릭으로 바로 다시 이어서 저장 (창은 누른 직후에만 열 수 있음)
+let asking = false, autoOff = false;
+function renew() {
+  if (!lock || !ready || asking) return; if (store && tokEnd < Date.now() + 60000) { store = null; tok = ''; }
+  if (store || autoOff || !dirty || !window.google?.accounts?.oauth2 || !navigator.userActivation?.isActive) return;
+  reGoogle(true);
+}
+document.addEventListener('click', e => { if (dirty && !store && !dlg.open && !e.target.closest?.('#gcon,#acct,#gate')) renew(); });
+async function reGoogle(auto) { // 끊긴 연결 다시 잇기
+  if (asking) return; asking = true; if (auto) setSync('구글에 다시 연결하는 중');
+  try { tok = await askTok(); await attach(); autoOff = false; if (!auto) toast('구글에 연결했어요'); }
+  catch (e) { toast(/[가-힣]/.test(e.message) ? e.message : '구글에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); if (auto) autoOff = true; setSync(dirty ? '구글에 아직 저장 안 됨' : '이 기기에 저장된 내역'); } // 창을 닫았으면 이번에는 다시 띄우지 않음
+  finally { asking = false; }
 }
 const okWeb = () => location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const setupG = () => new Promise(ok => {

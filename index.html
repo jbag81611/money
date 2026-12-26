@@ -72,7 +72,7 @@ const Engine = (() => {
   // 위에서부터 먼저 맞는 것이 적용됨
   const CATS = [
     ['구독', /넷플릭스|NETFLIX|유튜브|YOUTUBE|GOOGLE|구글|스포티파이|SPOTIFY|멜론|지니뮤직|디즈니|DISNEY|티빙|TVING|웨이브|WAVVE|왓챠|와우멤버|쿠팡와우|네이버플러스|APPLE\.?COM|ICLOUD|OPENAI|CHATGPT|ANTHROPIC|CLAUDE|ADOBE|MICROSOFT|정기결제|멤버십|구독|밀리의서재/],
-    ['교육', /학원|교습|과외|학습지|스쿨뱅킹|학교|눈높이|구몬|메가스터디|이투스|마이맥|인강|독서실|스터디카페|교육/],
+    ['교육', /자동차운전|운전전문|운전면허|학원|교습|과외|학습지|스쿨뱅킹|학교|눈높이|구몬|메가스터디|이투스|마이맥|인강|독서실|스터디카페|교육/],
     ['보험', /보험|생명|화재|해상|손해|손보|메리츠/],
     ['대출', /대출|이자납입|캐피탈|원리금/],
     ['렌탈', /렌탈|렌털|코웨이|청호나이스|SK매직|정수기|세스코/],
@@ -88,10 +88,10 @@ const Engine = (() => {
     ['편의점', /GS25|(^|[^A-Z])CU([^A-Z]|$)|씨유|세븐일레븐|이마트24|미니스톱|편의점/],
     ['외식·배달', /배달의민족|배민|우아한형제|요기요|쿠팡이츠|식당|치킨|피자|버거|맥도날드|롯데리아|김밥|분식|국밥|고기|갈비|횟집|초밥|스시|족발|보쌈|떡볶이|반점|면옥|냉면|칼국수|순대|찌개|푸드|키친|포차|호프|주점|맘스터치|서브웨이/],
     ['카페·빵', /스타벅스|커피|카페|이디야|투썸|메가MGC|컴포즈|빽다방|베이커리|파리바게|뚜레쥬르|던킨|배스킨|설빙/],
-    ['교통·주유', /버스|지하철|티머니|교통|택시|카카오T|카카오모빌|코레일|KTX|SRT|주유|오일|칼텍스|S-?OIL|에너지|주차|하이패스|도로공사|충전소|철도/],
+    ['교통·주유', /(?<!니)버스|지하철|티머니|교통|택시|카카오T|카카오모빌|코레일|KTX|SRT|주유|오일|칼텍스|S-?OIL|에너지|주차|하이패스|도로공사|충전소|철도/],
     ['장보기', /이마트|홈플러스|롯데마트|코스트코|트레이더스|하나로|(?<!하이)마트|슈퍼|수퍼|더프레시|THEFRESH|노브랜드(?!버거)|정육|청과|식자재|컬리|오아시스|반찬|시장/],
     ['쇼핑', /쿠팡|네이버페이|네이버|11번가|십일번가|G마켓|지마켓|옥션|SSG|무신사|29CM|오늘의집|알리익스|ALIEXPRESS|테무|TEMU|다이소|올리브영|백화점|아울렛|유니클로|하이마트|삼성전자|LG전자|엘지전자|이케아|AMAZON|쇼핑|스토어/],
-    ['문화·여가', /CGV|메가박스|시네마|영화|서점|교보|노래|PC방|피씨방|게임|스팀|STEAM|헬스|피트니스|골프|수영/]
+    ['문화·여가', /놀유니버스|인터파크|티켓|공연|문화비|짐$|GYM|CGV|메가박스|시네마|영화|서점|교보|노래|PC방|피씨방|게임|스팀|STEAM|헬스|피트니스|골프|수영/]
   ];
   const CATNAMES = [...CATS.map(c => c[0]), '기타'];
   const FIXCAT = new Set(['구독', '교육', '보험', '대출', '렌탈', '통신', '주거·관리비', '공과금']);
@@ -242,7 +242,7 @@ const Engine = (() => {
     const same = (a, b) => {
       if (used.has(a.id) || !!a.x !== !!b.x) return false;
       if (a.o && b.o && a.o !== b.o) return false;
-      const est = (a.e || b.e) && Math.min(a.a, b.a) >= 30000 && Math.abs(a.a - b.a) <= Math.abs(b.a) * .01; // 명세서로 넣은 할부는 가게 이름이 달라도 날짜와 총액이 맞으면 같은 결제
+      const est = (a.e || b.e || a.i0 || b.i0) && Math.min(a.a, b.a) >= 30000 && Math.abs(a.a - b.a) <= Math.abs(b.a) * .01; // 명세서로 넣은 할부는 가게 이름이 달라도 날짜와 총액이 맞으면 같은 결제
       const x = norm(a.m), y = norm(b.m); if (!est && !(x === y || (x.length > 1 && y.length > 1 && (x.includes(y) || y.includes(x))))) return false;
       const ba = brand(a.c), bb = brand(b.c); if (ba && bb && ba !== bb) return false;
       const da = a.c.match(/(\d{4})$/), db = b.c.match(/(\d{4})$/); if (da && db && da[1] !== db[1]) return false;
@@ -257,21 +257,42 @@ const Engine = (() => {
   }
 
   // 카드 명세서의 할부 목록을 복사한 글 -> [{d, m, a(이번 회차 금액), n, round}]
+  // 우리카드처럼 '이용금액', '청구금액', '결제(예정)일' 같은 이름표가 붙은 상세 화면
+  function parseDetail(text, today) {
+    const out = []; let c = null, lab = ''; const dt = v => toDate(String(v).replace(/\s/g, ''), today), put = (k, v) => {
+      if (!c || !v) return; const a = toNum(v.replace(/원.*$/, ''));
+      if (/^이용금액/.test(k)) { if (a > 0) c.tot = a; } else if (/^청구금액/.test(k)) { if (a > 0) c.a = a; } else if (/^결제.*일$/.test(k)) { const d = dt(v); if (d) c.due = d.slice(0, 7); }
+    };
+    const end = () => { if (c && c.m && c.n >= 2 && c.n <= 60 && (c.a || c.tot)) { const o = { d: c.d, m: c.m, a: c.a || Math.floor(c.tot / c.n), n: c.n, round: c.round || 0 }; if (c.tot && (!c.a || Math.abs(c.a * c.n - c.tot) <= c.tot * .1)) o.tot = c.tot; if (!o.round) o.start = c.due || ymAdd(c.d.slice(0, 7), 1); if (o.round <= o.n) out.push(o); } c = null; lab = ''; };
+    for (let l of String(text).normalize('NFKC').split(/[\n\r\t]+/)) {
+      l = l.replace(/^[\s*•·\-]+/, '').trim(); if (!l) continue; let m;
+      if ((m = l.match(/^(이용금액|청구금액|수수료|결제\s*후\s*잔액|할부가격|환율|승인번호|매입일|결제\s*\(?\s*예정\s*\)?\s*일|결제일)\s*(?:\(현지금액\))?\s*:?\s*(.*)$/))) { lab = m[1].replace(/\s/g, ''); if (m[2]) { put(lab, m[2]); lab = ''; } continue; }
+      if (lab && /^[\d.,:\-\s]+원?$/.test(l)) { put(lab, l); lab = ''; continue; }
+      if ((m = l.match(/^(\d{4}\s*[.\-\/]\s*\d{1,2}\s*[.\-\/]\s*\d{1,2})\.?(\s+\d{1,2}:\d{2}(:\d{2})?)?$/))) { end(); const d = dt(m[1]); if (d) c = { d }; continue; }
+      if (!c || /^\d{1,2}:\d{2}/.test(l) || /^이용정보$|^상세내용|개월수\s*변경/.test(l)) continue;
+      if ((m = l.match(/(\d{1,2})\s*회차\s*\/\s*(\d{1,2})\s*개월/))) { c.round = +m[1]; c.n = +m[2]; continue; }
+      if ((m = l.match(/할부\s*\(?\s*(\d{1,2})\s*\)?\s*개월/))) { c.n = +m[1]; continue; }
+      if (!c.m && !/^(본인|가족)\s*\d{4}/.test(l)) c.m = l.replace(/\s+/g, ' ');
+    }
+    end(); return out;
+  }
   function parseInst(text, today = new Date()) {
+    if (/이용정보|청구금액|이용금액/.test(text || '')) { const v = parseDetail(text, today); if (v.length) return v; }
     const out = []; let c = {}; const NOISE = /^(소계|합계|총계?|총?\s*\d+\s*건|이자\s*면제|할부|일시불|본\s*인.*|가족.*|상세.*|더\s*보기|펼치기|접기|닫기|원|\d+|[|·•,()\-–—\s]*)$/;
-    const flush = () => { if (c.m && c.a > 0 && c.n) out.push(c); c = {}; };
+    const flush = () => { if (c.tot && c.n && !c.a) c.a = Math.floor(c.tot / c.n); if (c.m && c.a > 0 && c.n) out.push(c); c = {}; };
     const lines = String(text || '').replace(/\u00a0/g, ' ').split(/[\n\r\t]+/);
     for (let l of lines) {
       const g = {};
       l = l.replace(/(\d{4}|\d{2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})(?!\d)\.?/, (x, y, m, d) => { const v = toDate(`${y.length === 2 ? '20' + y : y}-${m}-${d}`, today); if (!v) return x; g.d = v; return ' | '; });
       l = l.replace(/(\d{1,2})\s*개월\s*\(?\s*(?:(\d{1,2})\s*회차?)?\s*\)?/, (x, n, k) => { g.n = +n; g.round = +k || 0; return ' | '; }).replace(/\(?\s*(\d{1,2})\s*회차\s*\)?/, (x, k) => { g.round = +k; return ' | '; });
+      l = l.replace(/\(?\s*(\d{4}|\d{2})\s*[.년]\s*(\d{1,2})\s*월\s*부터\s*\)?/, (x, y, k) => { if (k < 1 || k > 12) return x; g.start = `${y.length === 2 ? '20' + y : y}-${p2(+k)}`; return ' | '; }).replace(/총\s*([\d,]+)\s*원/, (x, a) => { g.tot = +a.replace(/,/g, ''); return ' | '; });
       l = l.replace(/이자\s*면제/g, ' | ').replace(/[-−–]\s*[\d,]+\s*원/g, ' | ').replace(/(\d{1,3}(?:,\d{3})+|\d{3,})\s*원/, (x, a) => { g.a = +a.replace(/,/g, ''); return ' | '; }).replace(/(본\s*인|가\s*족)\s*\d{0,4}/g, ' | ');
       const m = l.split('|').map(x => x.trim()).find(x => x && !NOISE.test(x));
       if (/^\s*(소계|합계|총계)/.test(l)) { flush(); continue; }
       if (g.d && c.m && c.d) flush(); if (m) { if (c.m) flush(); c.m = m.replace(/\s+/g, ' '); }
-      if (g.a && c.m && !c.a) c.a = g.a; if (g.d) c.d = g.d; if (g.n) c.n = g.n; if (g.round) c.round = g.round;
+      if (g.a && c.m && !c.a) c.a = g.a; if (g.d) c.d = g.d; if (g.n) c.n = g.n; if (g.round) c.round = g.round; if (g.tot) c.tot = g.tot; if (g.start) c.start = g.start;
     }
-    flush(); return out.filter(x => x.n >= 2 && x.n <= 60 && x.round >= 1 && x.round <= x.n);
+    flush(); return out.filter(x => x.n >= 2 && x.n <= 60 && (x.start || x.round >= 1 && x.round <= x.n));
   }
 
   // ---------- 분류와 집계 ----------
@@ -343,7 +364,7 @@ const Engine = (() => {
     const inst = txs.filter(t => t.kind === '할부').map(t => {
       const start = t.i0 || ymOf(t.d), per = Math.floor(t.a / t.n), end = ymAdd(start, t.n - 1);
       const paid = Math.min(t.n, Math.max(0, ymNum(nowYm) - ymNum(start) + 1));
-      return { id: t.id, name: t.m, card: t.c, owner: t.o, cat: t.cat, total: t.a, n: t.n, per, start, end, paid, left: t.n - paid, leftAmt: per * (t.n - paid), est: t.e, done: paid >= t.n && end < nowYm, at: ym => { const i = ymNum(ym) - ymNum(start); return i < 0 || i >= t.n ? 0 : i === 0 ? t.a - per * (t.n - 1) : per; } };
+      return { id: t.id, name: t.m, card: t.c, owner: t.o, cat: t.cat, total: t.a, n: t.n, per, start, end, paid, left: t.n - paid, leftAmt: paid ? per * (t.n - paid) : t.a, est: t.e, done: paid >= t.n && end < nowYm, at: ym => { const i = ymNum(ym) - ymNum(start); return i < 0 || i >= t.n ? 0 : i === 0 ? t.a - per * (t.n - 1) : per; } };
     }).sort((a, b) => a.done - b.done || (a.end < b.end ? -1 : 1));
 
     const dayToday = today.getDate(), manOn = (r, ym) => { const e = ended['m:' + r.id]; return !(e && (ym > e.slice(0, 7) || (ym === e.slice(0, 7) && r.day && r.day > +e.slice(8)))) && (ym < nowYm || (ym === nowYm && (!r.day || r.day <= dayToday))); }; // 아직 날짜가 안 된 직접 추가 항목은 나간 돈에 넣지 않음
@@ -676,25 +697,26 @@ function manForm(id) {
 }
 // 할부 하나 넣기: x = {d?: 산 날짜, m, a: 매달 금액, n, start: 처음 청구된 달}. 이미 있는 결제면 새로 만들지 않고 채움
 function putInst(x, c, o, used = new Set()) {
-  const { m, a: per, n, start } = x, tot = per * n, near = (a, b, k) => Math.abs(a - b) <= b * k, who = t => !t.x && !used.has(t.id) && (!o || !t.o || t.o === o) && (() => { const p = E.brand(t.c), q = E.brand(c); return !p || !q || p === q; })(), nm = t => { const a = E.norm(t.m), b = E.norm(m); return a.includes(b) || b.includes(a); };
+  const { m, a: per, n, start } = x, tot = x.tot || per * n, near = (a, b, k) => Math.abs(a - b) <= b * k, who = t => !t.x && !used.has(t.id) && (!o || !t.o || t.o === o) && (() => { const p = E.brand(t.c), q = E.brand(c); return !p || !q || p === q; })(), nm = t => { const a = E.norm(t.m), b = E.norm(m); return a.includes(b) || b.includes(a); };
   const dm = t => E.ymNum(t.i0 || t.d) - E.ymNum(start), day = t => Math.abs(new Date(t.d) - new Date(x.d)) <= 3 * 864e5, when = t => x.d && !(t.e && t.d.endsWith('-01')) ? day(t) : Math.abs(dm(t)) <= 1;
   const hit = st.txs.find(t => who(t) && t.n === n && nm(t) && when(t) && near(t.a, tot, .01)) || st.txs.find(t => who(t) && when(t) && near(t.a, tot, .03) && (nm(t) || !t.n && t.a >= 50000)); let cut = 0;
   st.txs.forEach(t => { if (t !== hit && who(t) && !t.n && t.k !== '제외' && nm(t) && dm(t) >= 0 && dm(t) < n && near(t.a, per, .02)) { t.k = '제외'; cut++; } }); // 매달 청구로 이미 들어온 줄은 두 번 세지 않게
-  if (hit) { if (hit.e && x.d) hit.d = x.d; hit.n = n; hit.k = '할부'; hit.i0 = start; used.add(hit.id); } else { const t = { id: E.uid(), d: x.d || start + '-01', m, a: tot, c: c || '카드 미지정', o, f: '', n, e: 1, i0: start }; st.txs.push(t); used.add(t.id); }
+  if (hit) { if (hit.e && x.d) hit.d = x.d; hit.n = n; hit.k = '할부'; hit.i0 = start; used.add(hit.id); } else { const t = { id: E.uid(), d: x.d || start + '-01', m, a: tot, c: c || '카드 미지정', o, f: '', n, i0: start }; if (!x.tot) t.e = 1; st.txs.push(t); used.add(t.id); }
   return { hit: !!hit, cut };
 }
 // 명세서 할부 목록을 붙여넣거나(글) 캡처에서 읽은 목록(pre)으로 한꺼번에 넣기
 function instMulti(pre) {
   return new Promise(res => {
+    const from = (x, b) => x.start || E.ymAdd(b, 1 - x.round);
     let l = pre || [], done = ''; const ms = [1, 0, -1, -2].map(k => E.ymAdd(R.nowYm, k)), cards = myCards();
     showDlg(`<h2>${pre ? `할부 ${pre.length}건을 읽었어요` : '할부 넣기'}</h2>${pre ? '' : '<p class="sub">카드사 명세서의 할부 목록을 마우스로 긁어 복사한 뒤 붙여넣으세요. 가게 이름, 금액, 개월 수, 회차를 알아서 나눠요. 이 글은 어디로도 보내지 않아요. <button type="button" class="txt" data-act="addinst" style="min-height:0;padding:0">하나씩 직접 적기</button></p><label>명세서 글<textarea id="b-t" rows="7" placeholder="하이마트\n114,000원\n26. 9. 3   12개월 (3회차)"></textarea></label>'}<div class="g2"><label>몇 월에 내는 명세서인가요<select id="b-m">${ms.map(m => `<option value="${m}" ${m === R.nowYm ? 'selected' : ''}>${mL(m)}</option>`).join('')}</select></label><label>카드${pickCard('b-c', cards.length === 1 ? cards[0].c : '', 'b-o')}</label><label>쓰는 사람 (선택)<input id="b-o" value="${esc(own || (cards.length === 1 ? cards[0].o : ''))}"></label></div><div id="b-pv"></div><p class="err" id="b-err" hidden></p>${ACT('넣기')}`, () => {
       const err = t => { $('#b-err').textContent = t; $('#b-err').hidden = false; return false; }, c = $('#b-c').value.trim(), o = $('#b-o').value.trim(), b = $('#b-m').value;
       if (!l.length) return err('할부를 찾지 못했어요. 가게 이름, 금액, 12개월 (6회차)처럼 적힌 부분까지 같이 복사해 주세요.'); if (!c) return err('어느 카드인지 골라 주세요.');
-      push(); real(); const used = new Set(), r = l.map(x => putInst({ ...x, start: E.ymAdd(b, 1 - x.round) }, c, o, used)), h = r.filter(x => x.hit).length, k = E.sum(r.map(x => x.cut));
+      push(); real(); const used = new Set(), r = l.map(x => putInst({ ...x, start: from(x, b) }, c, o, used)), h = r.filter(x => x.hit).length, k = E.sum(r.map(x => x.cut));
       done = `할부 ${l.length - h}건 추가${h ? `, 이미 있던 ${h}건은 회차만 맞춤` : ''}${k ? `, 겹친 청구 ${k}건 뺌` : ''}`; commit(done); res(done);
     }, () => res(done));
-    const pv = () => { if (!pre) l = E.parseInst($('#b-t').value); $('#b-err').hidden = true; $('#b-pv').innerHTML = l.length ? `<p><b>${l.length}건, 이 달에 ${won(E.sum(l.map(x => x.a)))}</b> <span class="sub">명세서 합계와 같은지 보세요</span></p><ul class="pv">${l.map(x => `<li class="row"><span>${esc(x.m)} <span class="sub">${x.d ? x.d.slice(2).replaceAll('-', '.') + ', ' : ''}${x.n}개월 중 ${x.round}회차</span></span>${won(x.a)}</li>`).join('')}</ul>` : ''; };
-    if (!pre) $('#b-t').oninput = pv; pv();
+    const pv = () => { if (!pre) l = E.parseInst($('#b-t').value); $('#b-err').hidden = true; const b = $('#b-m').value, on = l.filter(x => from(x, b) <= b), nx = l.length - on.length; $('#b-pv').innerHTML = l.length ? `<p><b>${l.length}건, ${mS(b)}에 ${won(E.sum(on.map(x => x.a)))}</b> <span class="sub">${nx ? `아직 안 낸 ${nx}건은 뺀 금액` : '명세서 합계와 같은지 보세요'}</span></p><ul class="pv">${l.map(x => `<li class="row"><span>${esc(x.m)} <span class="sub">${x.d ? x.d.slice(2).replaceAll('-', '.') + ', ' : ''}${x.start ? `${x.n}개월, ${mL(x.start)}부터` : `${x.n}개월 중 ${x.round}회차`}</span></span>${won(x.a)}</li>`).join('')}</ul>` : ''; };
+    if (!pre) $('#b-t').oninput = pv; $('#b-m').onchange = pv; pv();
   });
 }
 function instForm() { // 토스나 명세서에서 본 할부를 직접 넣기

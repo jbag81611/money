@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com data:; img-src data: blob:; connect-src https://generativelanguage.googleapis.com https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex">
+<html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com data:; img-src data: blob:; connect-src https://generativelanguage.googleapis.com https://www.googleapis.com https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com; frame-src https://accounts.google.com/gsi/; base-uri 'none'; form-action 'none'"><meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex">
 <title>우리집 지출 정리</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap">
@@ -20,7 +20,7 @@ button{cursor:pointer;font-weight:500}button:hover{border-color:var(--ink)}butto
 header{background:var(--deep);color:#eaf5ee;padding:9px 14px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}#note{margin-right:auto;color:var(--mint);font-size:13px;margin-left:6px}#note[hidden]{display:block;visibility:hidden;height:0}header .sub{color:#b4cbbf}header button,header select{background:#ffffff14;border-color:#ffffff2e;color:#eaf5ee}header select option{color:#11201a;background:#fff}header button.go{background:var(--mint);color:#0b2017;border-color:var(--mint)}
 #sync{max-width:240px}
 nav{display:none}@media(max-width:1179px){nav{display:flex;overflow-x:auto;position:sticky;top:0;z-index:5;background:var(--box);border-bottom:1px solid var(--line)}nav a{flex:none;padding:11px;color:var(--ink);text-decoration:none}}
-#idf{display:grid;gap:10px}#idf button{min-height:44px}#login .or{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:13px}#login .or::before,#login .or::after{content:'';flex:1;border-top:1px solid var(--line)}#gate:empty{display:none}#gate{min-height:80vh;display:grid;place-items:center;padding:20px}#login{background:var(--box);border-radius:12px;border-top:12px solid var(--mint);padding:28px;width:min(380px,100%);display:grid;gap:14px;font-size:15px}#login h2{font-size:21px}#login label{display:grid;gap:4px;font-size:14px}#login button.go{min-height:44px}.chk{display:flex!important;align-items:center;gap:8px!important}.chk input{width:20px!important;height:20px;accent-color:#2f9e62;flex:none}.err:empty{display:none}.locked nav,.locked main,.locked header>:not(h1),.locked #note{display:none!important}
+ol.steps{margin:6px 0 10px;padding-left:20px;display:grid;gap:7px}ol.steps li{line-height:1.45}ol.steps button{min-height:28px;padding:2px 10px;margin:3px 0}ol.steps textarea{width:100%;font:12px/1.4 ui-monospace,monospace;margin-top:4px}ol.steps input{width:100%;margin-top:4px}#idf{display:grid;gap:10px}#idf button{min-height:44px}#login .or{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:13px}#login .or::before,#login .or::after{content:'';flex:1;border-top:1px solid var(--line)}#gate:empty{display:none}#gate{min-height:80vh;display:grid;place-items:center;padding:20px}#login{background:var(--box);border-radius:12px;border-top:12px solid var(--mint);padding:28px;width:min(380px,100%);display:grid;gap:14px;font-size:15px}#login h2{font-size:21px}#login label{display:grid;gap:4px;font-size:14px}#login button.go{min-height:44px}.chk{display:flex!important;align-items:center;gap:8px!important}.chk input{width:20px!important;height:20px;accent-color:#2f9e62;flex:none}.err:empty{display:none}.locked nav,.locked main,.locked header>:not(h1),.locked #note{display:none!important}
 </style>
 <header><h1>우리집 지출 정리</h1><span id="note" hidden>예시 숫자예요. 내역을 가져오면 우리집 숫자로 바뀌어요.</span><span id="sync" class="sub" role="status"></span><select id="own" aria-label="누구 지출" hidden></select><select id="ym" aria-label="볼 달"></select><button id="gcon" data-act="gcon" hidden>구글 다시 연결</button><button id="newf" data-act="wakedir" hidden>새 파일 확인</button><button class="go" data-act="addinsts">할부 넣기</button><button class="go" data-go="data">내역 가져오기</button><button id="mkid" data-act="idpw" hidden>아이디 만들기</button><button id="acct" data-act="acct"></button></header><div id="gate"></div>
 <style>
@@ -257,6 +257,7 @@ const Engine = (() => {
     const same = (a, b) => {
       if (used.has(a.id) || !!a.x !== !!b.x) return false;
       if (a.o && b.o && a.o !== b.o) return false;
+      if (a.q || b.q) { if (a.q && b.q && a.h && b.h && a.h !== b.h) return false; const p = brand(a.c), k = brand(b.c); return !(p && k && p !== k) && a.a === b.a; } // 결제 문자로 먼저 들어온 결제
       const est = (a.e || b.e || a.i0 || b.i0) && Math.min(a.a, b.a) >= 30000 && Math.abs(a.a - b.a) <= Math.abs(b.a) * .01; // 명세서로 넣은 할부는 가게 이름이 달라도 날짜와 총액이 맞으면 같은 결제
       const x = norm(a.m), y = norm(b.m); if (!est && !(x === y || (x.length > 1 && y.length > 1 && (x.includes(y) || y.includes(x))))) return false;
       const ba = brand(a.c), bb = brand(b.c); if (ba && bb && ba !== bb) return false;
@@ -265,7 +266,7 @@ const Engine = (() => {
     };
     for (const t of inc) {
       const hit = (idx.get(t.d) || []).find(o => same(o, t));
-      if (hit) { used.add(hit.id); dup++; if (t.n && !hit.n) { hit.n = t.n; up++; } if (t.i0 && !hit.i0) hit.i0 = t.i0; if (t.h && !hit.h) hit.h = t.h; if (hit.e && !t.e) { hit.a = t.a; delete hit.e; } }
+      if (hit) { used.add(hit.id); dup++; if (t.n && !hit.n) { hit.n = t.n; up++; } if (t.i0 && !hit.i0) hit.i0 = t.i0; if (t.h && !hit.h) hit.h = t.h; if (hit.e && !t.e) { hit.a = t.a; delete hit.e; } if (hit.q && !t.q) { hit.m = t.m; hit.c = t.c; if (t.f) hit.f = t.f; if (t.o && !hit.o) hit.o = t.o; delete hit.q; } }
       else add.push(t);
     }
     return { all: old.concat(add), added: add.length, dup, up };
@@ -290,6 +291,20 @@ const Engine = (() => {
       if (!c.m && !/^(본인|가족)\s*\d{4}/.test(l)) c.m = l.replace(/\s+/g, ' ');
     }
     end(); return out;
+  }
+  // 카드 결제 문자 하나 -> { cancel, d, h, m, a, n, b(카드사), no(뒤 4자리) }. 카드 결제 문자가 아니면 null
+  function parseSms(text, at = Date.now()) {
+    let s = String(text || '').normalize('NFKC').replace(/\[(Web|국외|국제|해외)\s*발신\]/gi, '\n').replace(/\r/g, '');
+    const lines0 = s.split(/\n+/).map(l => l.replace(/(누적|잔액|사용\s*가능|가용|이용\s*한도|한도|포인트|결제\s*예정)[^\n]*$/, '').trim()).filter(Boolean), t = lines0.join('\n');
+    const head = lines0.find(l => /승인|취소|사용|출금|결제/.test(l) && brand(l)) || '', b = brand(head) || brand(t); if (!b || !/승인|취소|사용|출금/.test(t)) return null;
+    const cancel = /취소/.test(t), am = t.match(/(?:^|[^\d,])([\d]{1,3}(?:,\d{3})+|\d{1,9})\s*원/); if (!am) return null; const a = +am[1].replace(/,/g, ''); if (!(a > 0)) return null;
+    const n = +(t.match(/(\d{1,2})\s*개월/) || [])[1] || 0, no = (head.match(/\(?\s*([\d*]{4})\s*\)?\s*(?:승인|취소|사용|출금)/) || head.match(/\(([\d*]{4})\)/) || [])[1] || '';
+    const D = new Date(at + 9 * 36e5), dm = t.match(/(\d{1,2})\s*[\/.\-월]\s*(\d{1,2})일?(?:\s+(\d{1,2}):(\d{2}))?/); let d = '', h = '';
+    if (dm && +dm[1] >= 1 && +dm[1] <= 12 && +dm[2] >= 1 && +dm[2] <= 31) { let y = D.getUTCFullYear(); d = `${y}-${p2(+dm[1])}-${p2(+dm[2])}`; if (d > new Date(at + 9 * 36e5 + 2 * 864e5).toISOString().slice(0, 10)) d = `${y - 1}${d.slice(4)}`; if (dm[3] && +dm[3] < 24) h = p2(+dm[3]) + ':' + dm[4]; }
+    else d = D.toISOString().slice(0, 10);
+    const tail = head.replace(/^.*?(승인|취소|사용|출금)(\s*취소)?/, ''), rest = [...lines0.filter(l => l !== head), tail].map(l => l.replace(dm ? dm[0] : /$^/, ' ').replace(/(?:^|\s)-?[\d,]+\s*원/, ' ').replace(/\(?\s*(일시불|\d{1,2}\s*개월(\s*할부)?|할부)\s*\)?/g, ' ').replace(/(^|\s)[가-힣A-Za-z]\*+[가-힣A-Za-z*]{0,3}\s*님?(?=\s|$)/g, ' ').replace(/(^|\s)\S{1,4}님(?=\s|$)/g, ' ').replace(/(^|\s)(체크|신용|국내|해외|승인|취소|사용)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim()).filter(l => l && !/^[\d\s:\/.,*()-]+$/.test(l));
+    const m = rest[0] || ''; if (!m) return null;
+    return { cancel, d, h, m, a, n: n >= 2 ? n : 0, b, no };
   }
   function parseInst(text, today = new Date()) {
     if (/이용정보|청구금액|이용금액/.test(text || '')) { const v = parseDetail(text, today); if (v.length) return v; }
@@ -480,7 +495,7 @@ const Engine = (() => {
     add(4, 2, '대한항공', 428000, C); add(3, 19, '블루핸즈 정비', 212000, A); add(2, 27, '연세바른치과', 350000, B); add(0, 7, '롯데백화점', 238000, C); add(0, 13, '서울이비인후과', 18600, A); add(1, 23, '경조 화환', 100000, A);
     return T;
   }
-  return { KINDS, CATNAMES, norm, cat, brand, detect, parseInst, rowsToTx, merge, build, sample, ymAdd, ymNum, toDate, toNum, toInst, uid, clean, FIELDS, sum };
+  return { KINDS, CATNAMES, norm, cat, brand, detect, parseInst, parseSms, rowsToTx, merge, build, sample, ymAdd, ymNum, toDate, toNum, toInst, uid, clean, FIELDS, sum };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 </script>
@@ -657,7 +672,7 @@ const V = {
   data() {
     const last = Array.from({ length: 24 }, (_, i) => E.ymAdd(R.nowYm, i - 23)), cs = Object.keys(R.cov).sort(), wants = isSample ? [] : st.want || [];
     return P('data', '가져오기·보관', `<span>${isSample ? '예시 데이터' : `<span class="num">${st.txs.length.toLocaleString()}</span>건 보관 중`}</span>`, `<div class="d4"><div><input type="file" id="file" multiple accept=".xlsx,.xls,.csv,.zip,.htm,.html,.txt,.jpg,.jpeg,.png,.webp"><label id="drop" for="file"><b>파일을 끌어다 놓거나 누르세요</b>엑셀, CSV, zip, 카드 앱 캡처. 여러 개를 한꺼번에 넣어도 되고 겹치는 결제는 한 번만 셉니다</label>
-      ${LOCAL ? `<div class="flt"><h3 style="margin-right:auto">폴더 자동 읽기</h3>${dir ? `<button data-act="${dirOk ? 'rescan' : 'wakedir'}">${dirOk ? '전부 다시 읽기' : '새 파일 확인'}</button>` : ''}<button data-act="linkdir" class="${dir ? '' : 'go'}">${dir ? '폴더 바꾸기' : '폴더 연결'}</button></div><p class="sub">${dir ? `<b>${esc(dir.name)}</b> 폴더${dirOk ? '를 30초마다 확인해요. 새 파일을 넣어 두면 알아서 읽어요.' : '가 연결돼 있어요. 새 파일 확인을 누르면 읽어요.'}` : '카드 내역만 넣을 폴더를 연결하면, 넣어 둔 파일을 자동으로 읽어요.'}</p>` : ''}</div>
+      ${LOCAL ? `<div class="flt"><h3 style="margin-right:auto">폴더 자동 읽기</h3>${dir ? `<button data-act="${dirOk ? 'rescan' : 'wakedir'}">${dirOk ? '전부 다시 읽기' : '새 파일 확인'}</button>` : ''}<button data-act="linkdir" class="${dir ? '' : 'go'}">${dir ? '폴더 바꾸기' : '폴더 연결'}</button></div><p class="sub">${dir ? `<b>${esc(dir.name)}</b> 폴더${dirOk ? '를 30초마다 확인해요. 새 파일을 넣어 두면 알아서 읽어요.' : '가 연결돼 있어요. 새 파일 확인을 누르면 읽어요.'}` : '카드 내역만 넣을 폴더를 연결하면, 넣어 둔 파일을 자동으로 읽어요.'}</p>` : ''}${GOOG ? smsBox() : ''}</div>
       <div><div class="flt"><h3 style="margin-right:auto">모을 카드 목록</h3><button data-act="want">카드 추가</button></div>${wants.length ? `<table><thead><tr><th>카드사</th><th>누구</th><th>1년</th><th>2년</th><th></th></tr></thead><tbody>${wants.map(w => { const c = k => last.slice(-k).filter(m => st.txs.some(t => !t.s && t.d.startsWith(m) && E.brand(t.c) === w.b && (!w.o || t.o === w.o))).length, u = SITES[w.b]; return `<tr><td>${u ? `<a href="${u}" target="_blank" rel="noopener" style="color:inherit">${esc(w.b)}</a>` : esc(w.b)}</td><td>${esc(w.o || '전체')}</td><td class="num">${c(12)}/12개월</td><td class="num">${c(24)}/24개월</td><td><button data-delw="${esc(w.id)}">삭제</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="sub">가족이 쓰는 카드사를 적어 두면 어떤 카드가 빠졌는지 보여요.</p>'}
       <h3>최근 2년 중 내역이 들어온 달</h3><div class="scroll"><table class="cov"><tbody>${cs.map(c => `<tr><td>${esc(c)}</td>${last.map(m => `<td><i class="${R.cov[c][m] ? 'y' : ''}" title="${mL(m)} ${R.cov[c][m] || 0}건"></i></td>`).join('')}</tr>`).join('') || '<tr><td class="empty">아직 없어요.</td></tr>'}</tbody></table></div><p class="sub">${mL(last[0])}부터 ${mL(last[23])}까지. 회색은 빠진 달이에요.</p></div>
       <div><h3>카드가 여러 장일 때</h3><ul class="ways sub"><li><b>1. 가진 카드 찾기.</b> 어카운트인포 앱의 내카드한눈에에서 확인해요.</li><li><b>2. 뱅크샐러드로 한 번에.</b> 카드사와 은행을 모두 연결하고 설정의 데이터 내보내기로 최근 1년치 엑셀을 받아요. 사람마다 한 번씩 해요.</li><li><b>3. 더 오래된 것과 할부.</b> 카드사 홈페이지(PC)에서 엑셀을 더 받거나, 토스와 명세서를 보고 할부를 직접 추가해요.</li><li><b>4. 엑셀이 안 되면 캡처.</b> 이용내역 화면을 캡처해서 넣으면 AI가 읽어요. 카드번호와 이름은 가려 주세요.</li></ul></div>
@@ -785,6 +800,61 @@ function goalOf(g) {
 }
 function setGoal(f) { const G = goalOf(goalM), y = scrollY; push(); const s = (st.goal ||= {})[goalKey(G.g)] ||= { b: G.base, v: {} }; s.b = G.base; f(s.v, G); save(); draw(); scrollTo(0, y); }
 const goalNum = v => { const m = String(v).replace(/[\s,]/g, '').match(/^(\d+(?:\.\d+)?)만원?$/); return m ? Math.round(m[1] * 1e4) : E.toNum(v); };
+// ---------- 결제 문자 자동 받기 (사이트 버전) ----------
+// 폰이 카드 결제 문자를 내 구글 시트의 Apps Script로 보내 두면, 사이트를 열 때마다 가져와서 넣고 시트에서 지움
+const SMSGS = "// 우리집 지출 정리 — 카드 결제 문자 받는 곳\n// 폰이 보낸 결제 문자를 이 시트의 '문자함'에 잠깐 모아 두고, 사이트가 가져가면 지웁니다.\n// 아래 KEY를 아는 사람만 넣고 뺄 수 있어요. 이 코드와 웹 앱 주소는 남에게 보내지 마세요.\nconst KEY = '__KEY__';\n\nfunction doPost(e) {\n  if (!ok_(e)) return out_({ ok: false });\n  let m = e.parameter.m || '', s = e.parameter.s || '';\n  if (!m && e.postData && e.postData.contents) { try { const j = JSON.parse(e.postData.contents); m = j.m || j.message || ''; s = j.s || s; } catch (x) { m = e.postData.contents; } }\n  m = String(m).slice(0, 2000).trim(); if (!m) return out_({ ok: false });\n  const lock = LockService.getScriptLock(); lock.waitLock(20000);\n  try { sheet_().appendRow([Utilities.getUuid(), Date.now(), \"'\" + String(s).slice(0, 40), \"'\" + m]); } finally { lock.releaseLock(); }\n  return out_({ ok: true });\n}\n\nfunction doGet(e) {\n  if (!ok_(e)) return out_({ ok: false });\n  const lock = LockService.getScriptLock(); lock.waitLock(20000);\n  try {\n    const sh = sheet_(), del = String(e.parameter.del || '').split(',').filter(String);\n    if (del.length) { const v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (del.indexOf(String(v[i][0])) >= 0) sh.deleteRow(i + 1); }\n    const rows = sh.getDataRange().getValues().slice(1).filter(r => r[0]).map(r => ({ id: String(r[0]), t: Number(r[1]) || 0, s: String(r[2]), m: String(r[3]) }));\n    return out_({ ok: true, rows: rows });\n  } finally { lock.releaseLock(); }\n}\n\nfunction ok_(e) { return !!(e && e.parameter && KEY.length > 20 && e.parameter.k === KEY); }\nfunction sheet_() {\n  const ss = SpreadsheetApp.getActiveSpreadsheet(); let sh = ss.getSheetByName('문자함');\n  if (!sh) { sh = ss.insertSheet('문자함'); sh.appendRow(['id', '받은 시각', '보낸 번호', '내용']); sh.setFrozenRows(1); }\n  return sh;\n}\nfunction out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }\n";
+const smsOn = () => !!(GOOG && st.sms?.url && st.sms?.k), smsU = (q = '') => st.sms.url + '?k=' + encodeURIComponent(st.sms.k) + q;
+let smsBusy = false, smsAt = 0, smsErr = '';
+const SMSURL = /^https:\/\/script\.google\.com\/(a\/[\w.-]+\/)?macros\/s\/[\w-]{20,}\/exec$/;
+async function smsGet(q, url = st.sms?.url, k = st.sms?.k) { const r = await fetch(url + '?k=' + encodeURIComponent(k) + (q || ''), { cache: 'no-store' }); if (!r.ok) throw Error('http ' + r.status); const j = await r.json().catch(() => { throw Error('json'); }); if (!j.ok) throw Error('key'); return j; }
+function smsCard(p) { // 문자의 카드를 이미 있는 카드 이름에 맞춤
+  const o = st.sms.o || '', l = st.txs.filter(t => !t.x && !t.q && E.brand(t.c) === p.b && (!o || !t.o || t.o === o)), cnt = {}; l.forEach(t => cnt[t.c] = (cnt[t.c] || 0) + 1);
+  const four = /^\d{4}$/.test(p.no) ? Object.keys(cnt).find(c => c.endsWith(p.no)) : ''; return four || Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || wName(p.b) + (/^\d{4}$/.test(p.no) ? ' ' + p.no : '');
+}
+async function smsPull(say) {
+  if (!smsOn() || smsBusy || !ready || dlg.open || busy) return; smsBusy = true; let n = 0, c = 0, b = 0;
+  try {
+    const j = await smsGet(), seen = new Set(st.smsSeen || []), rows = j.rows.filter(x => !seen.has(x.id)), add = [], cx = [], bad = [], o = st.sms.o || '';
+    smsAt = Date.now(); smsErr = '';
+    for (const x of rows) { const p = E.parseSms(x.m, x.t || Date.now()); if (!p) { if (E.brand(x.m)) bad.push({ id: x.id, t: x.t, m: String(x.m).slice(0, 400) }); continue; } if (p.cancel) { cx.push(p); continue; } const t = { id: E.uid(), d: p.d, m: p.m, a: p.a, c: smsCard(p), o, f: 'sms', q: 1 }; if (p.h) t.h = p.h; if (p.n) t.n = p.n; add.push(t); }
+    if (rows.length) {
+      if (isSample) real(); const m = E.merge(st.txs, add); st.txs = m.all; n = m.added;
+      for (const p of cx) { // 승인취소: 같은 카드사·금액·가게의 결제를 찾아 뺌
+        const k = E.norm(p.m), hit = st.txs.filter(t => !t.x && t.k !== '제외' && t.a === p.a && E.brand(t.c) === p.b && t.d <= p.d && t.d >= E.toDate(new Date(Date.parse(p.d) - 60 * 864e5)) && (() => { const y = E.norm(t.m); return y === k || y.includes(k) || k.includes(y); })()).sort((a, z) => z.d.localeCompare(a.d))[0];
+        if (hit) { c++; if (hit.q) st.txs = st.txs.filter(t => t !== hit); else hit.k = '제외'; }
+      }
+      b = bad.length; st.smsBad = [...bad, ...(st.smsBad || [])].slice(0, 30); st.smsSeen = [...rows.map(x => x.id), ...(st.smsSeen || [])].slice(0, 400);
+      if (!st.files.some(f => f.id === 'sms')) st.files.push({ id: 'sms', name: '결제 문자', at: new Date().toLocaleDateString('ko-KR'), owner: o });
+      save(); await chain; draw();
+    }
+    const ids = j.rows.map(x => x.id); for (let i = 0; i < ids.length; i += 40) await smsGet('&del=' + ids.slice(i, i + 40).join(',')).catch(e => console.warn(e)); // 사이트에 넣은 뒤 시트에서 지움
+    if (n || c || b) toast([n && `결제 문자 ${n}건을 넣었어요`, c && `취소 ${c}건을 뺐어요`, b && `읽지 못한 문자 ${b}건`].filter(Boolean).join(', '), n > 0); else if (say) toast('새 결제 문자가 없어요');
+  } catch (e) { console.warn(e); smsErr = e.message === 'key' ? '시트의 코드와 열쇠가 달라요. 설정에서 다시 연결해 주세요.' : '시트에 연결하지 못했어요.'; if (say) toast(smsErr); }
+  finally { smsBusy = false; const x = $('#smsst'); if (x) x.innerHTML = smsSt(); }
+}
+const smsSt = () => smsErr ? `<b class="err">${esc(smsErr)}</b>` : smsAt ? `마지막 확인 ${new Date(smsAt).toTimeString().slice(0, 5)}` : '확인 중';
+const smsBox = () => `<div class="flt"><h3 style="margin-right:auto">결제 문자 자동 받기</h3>${smsOn() ? '<button data-act="smsnow">지금 확인</button>' : ''}<button data-act="smsset" class="${smsOn() ? '' : 'go'}">${smsOn() ? '설정' : '연결하기'}</button></div><p class="sub">${smsOn() ? `<b>${esc(st.sms.o || '')}</b> 폰의 카드 결제 문자를 받아서 넣어요. 사이트를 열면 바로 확인하고, 열어 두면 2분마다 확인해요. <span id="smsst">${smsSt()}</span>${st.smsBad?.length ? ` <button class="txt" data-act="smsbad">읽지 못한 문자 ${st.smsBad.length}건</button>` : ''}` : '폰에 오는 카드 결제 문자를 받아서 결제하자마자 넣어요.'}</p>`;
+function smsForm() {
+  if (!lock) return toast('먼저 로그인해 주세요.'); const k = st.sms?.k || b64(crypto.getRandomValues(new Uint8Array(24))).replace(/[+/=]/g, c => ({ '+': '-', '/': '_', '=': '' })[c]), code = SMSGS.replace('__KEY__', k);
+  showDlg(`<h2>결제 문자 자동 받기</h2><p class="sub">폰이 카드 결제 문자를 내 구글 시트로 보내고, 사이트가 그걸 가져와요. 컴퓨터에서 한 번만 하면 돼요.</p><ol class="steps"><li><b>구글 시트 만들기.</b> <a href="https://sheets.new" target="_blank" rel="noopener">새 구글 시트</a>를 열고 이름을 '결제 문자함'으로 바꾸세요.</li><li><b>코드 붙여넣기.</b> 시트 메뉴의 <b>확장 프로그램 → Apps Script</b>를 열고, 있던 글을 모두 지운 뒤 이 코드를 붙여넣고 저장하세요. <button type="button" id="s-copy">코드 복사</button><textarea id="s-code" readonly rows="3">${esc(code)}</textarea></li><li><b>배포하기.</b> 오른쪽 위 <b>배포 → 새 배포</b>에서 유형은 <b>웹 앱</b>, 실행 계정은 <b>나</b>, 액세스 권한은 <b>모든 사용자</b>로 하고 배포하세요. 권한을 물으면 허용하세요. '확인되지 않은 앱'이 뜨면 고급 → 이동을 누르면 돼요. 내가 만든 코드라서 뜨는 경고예요.</li><li><b>주소 넣기.</b> 나온 <b>웹 앱 URL</b>을 붙여넣으세요.<input id="s-url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(st.sms?.url || '')}"></li></ol><label>누구 폰의 문자인가요<input id="s-own" value="${esc(st.sms?.o ?? '엄마')}"></label><p class="sub">코드와 주소에는 시트를 여는 열쇠가 들어 있어요. 남에게 보내지 마세요.</p><p class="err" id="s-err" role="alert"></p>${ACT(smsOn() ? '다시 연결' : '연결 확인', smsOn() ? '<button type="button" class="txt" id="s-off">연결 끊기</button>' : '')}`, () => {
+    const u = $('#s-url').value.trim(), o = $('#s-own').value.trim(), er = m => { $('#s-err').textContent = m; bt.disabled = false; bt.textContent = '연결 확인'; }, bt = dlg.querySelector('.go');
+    if (!SMSURL.test(u)) return er('웹 앱 URL은 https://script.google.com/macros/s/ 로 시작하고 /exec 로 끝나요.'), false;
+    bt.disabled = true; bt.textContent = '확인 중';
+    smsGet('', u, k).then(async () => { if (isSample) real(); st.sms = { url: u, k, o }; smsErr = ''; save(); await chain; dlg.close(); draw(); smsPhone(); smsPull(); }).catch(e => er(e.message === 'key' ? '시트의 코드가 이 화면의 코드와 달라요. 코드를 다시 복사해서 붙여넣고, 배포 → 배포 관리에서 새 버전으로 배포해 주세요.' : '연결하지 못했어요. 웹 앱 URL과 액세스 권한(모든 사용자)을 확인해 주세요.'));
+    return false;
+  });
+  $('#s-copy').onclick = () => navigator.clipboard.writeText(code).then(() => toast('코드를 복사했어요'), () => { $('#s-code').select(); toast('Ctrl+C로 복사해 주세요'); });
+  const x = $('#s-off'); if (x) x.onclick = () => ask('결제 문자 받기를 끊을까요?', '이미 들어온 내역은 그대로 남아요. 폰의 자동화와 구글 시트는 직접 지워 주세요.', '끊기', () => { delete st.sms; save(); draw(); toast('결제 문자 받기를 끊었어요'); });
+}
+function smsPhone() { // 폰에 넣을 것
+  const u = smsU(); showDlg(`<h2>${esc(st.sms.o || '')} 폰 설정</h2><p>연결됐어요. 이제 ${esc(st.sms.o || '그')} 폰이 결제 문자를 이 주소로 보내게 하면 돼요.</p><label>폰에 넣을 주소<input id="s-pu" readonly value="${esc(u)}"></label><button type="button" id="s-pc">주소 복사</button>
+    <h3 class="gh"><span>먼저: 결제 알림을 문자로</span></h3><p class="sub">카드사 앱의 이용 알림을 <b>문자(SMS)</b>로 받게 바꿔 주세요. 카카오톡 알림톡은 읽을 수 없어요. 모든 결제를 받으려면 카드사마다 월 300원 정도의 알림 서비스가 필요해요.</p>
+    <h3 class="gh"><span>아이폰 (단축어 앱)</span></h3><ol class="steps sub"><li>자동화 → 새 자동화 → <b>메시지</b> → '메시지에 다음이 포함'에 <b>승인</b> → <b>즉시 실행</b></li><li>동작: <b>URL의 콘텐츠 가져오기</b> → URL에 위 주소, 방법 <b>POST</b>, 요청 본문 <b>양식</b>, 필드 이름 <b>m</b>, 값은 <b>단축어 입력</b></li><li>같은 자동화를 <b>취소</b>로 하나 더 만드세요.</li></ol>
+    <h3 class="gh"><span>갤럭시 (MacroDroid 앱)</span></h3><ol class="steps sub"><li>트리거: <b>SMS 수신</b> → 모든 번호, 내용에 <b>승인</b> 포함 (트리거를 하나 더 추가해서 <b>취소</b>도)</li><li>액션: <b>HTTP 요청</b> → 방법 POST, URL에 위 주소, 본문에 <b>m=[sms_message]</b> (형식 application/x-www-form-urlencoded)</li></ol>
+    <p class="sub">카드 결제가 아닌 문자는 사이트가 버려요. 설정 뒤 결제를 하나 해 보고, 사이트에 들어오는지 확인하세요.</p><div class="act"><button class="go" value="ok">닫기</button></div>`, () => true);
+  $('#s-pc').onclick = () => navigator.clipboard.writeText(u).then(() => toast('주소를 복사했어요'), () => { $('#s-pu').select(); toast('Ctrl+C로 복사해 주세요'); });
+}
+function smsBadView() { const l = st.smsBad || []; showDlg(`<h2>읽지 못한 문자 ${l.length}건</h2><p class="sub">카드사 이름은 있지만 금액이나 가게를 찾지 못한 문자예요. 해외 결제처럼 원화가 아닌 것도 여기 와요. 필요하면 직접 넣어 주세요.</p><ul>${l.map(x => `<li class="row" style="white-space:pre-wrap;font-size:13px">${esc(x.m)}</li>`).join('')}</ul><div class="act"><button type="button" class="txt" id="s-bc">모두 지우기</button><button class="go" value="ok">닫기</button></div>`, () => true); $('#s-bc').onclick = () => { st.smsBad = []; save(); dlg.close(); draw(); }; }
 function instForm() { // 토스나 명세서에서 본 할부를 직접 넣기
   showDlg(`<h2>할부 직접 추가</h2><p class="sub">토스, 카드 앱, 명세서에 나온 대로 넣으세요.</p><label>어디서 샀나요<input id="n-name" required placeholder="예: 하이마트"></label><div class="g2"><label>매달 내는 금액(원)<input id="n-per" required inputmode="numeric"></label><label>전체 개월 수<input id="n-n" type="number" inputmode="numeric" min="2" max="60" required></label><label>이번 달까지 낸 횟수<input id="n-paid" type="number" inputmode="numeric" min="0" max="60" required></label><label>카드${pickCard('n-card', '', 'n-own')}</label><label>쓰는 사람 (선택)<input id="n-own" value="${esc(own)}"></label></div><p class="err" id="n-err" hidden></p>${ACT('추가')}`, () => {
     const per = E.toNum($('#n-per').value), n = +$('#n-n').value, paid = +$('#n-paid').value, m = $('#n-name').value.trim(), c = $('#n-card').value.trim(), o = $('#n-own').value.trim();
@@ -896,7 +966,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button,a'); if (!b) return; const d = b.dataset;
   if (d.go) go(d.go);
   else if (d.plan) { planYm = d.plan; draw(); $('#planym').focus({ preventScroll: true }); if (innerWidth < 1180) go('sched'); }
-  else if (d.act === 'idpw') idForm(); else if (d.act === 'gcon') reGoogle(); else if (d.act === 'acct') lock ? logout() : joinForm(); else if (d.act === 'leave') GOOG ? wipeG() : leave(); else if (d.act === 'aicut') aiCut().catch(e => toast(e.message)); else if (d.act === 'linkdir') linkDir(); else if (d.act === 'wakedir') wakeDir(); else if (d.act === 'rescan') { st.scan = {}; scan(true); }
+  else if (d.act === 'smsset') smsForm(); else if (d.act === 'smsnow') smsPull(true); else if (d.act === 'smsbad') smsBadView(); else if (d.act === 'idpw') idForm(); else if (d.act === 'gcon') reGoogle(); else if (d.act === 'acct') lock ? logout() : joinForm(); else if (d.act === 'leave') GOOG ? wipeG() : leave(); else if (d.act === 'aicut') aiCut().catch(e => toast(e.message)); else if (d.act === 'linkdir') linkDir(); else if (d.act === 'wakedir') wakeDir(); else if (d.act === 'rescan') { st.scan = {}; scan(true); }
   else if (d.ym) { ym = d.ym; draw(); document.querySelector(`.cols [data-ym="${ym}"]`)?.focus({ preventScroll: true }); }
   else if (d.di) detailId(d.di); else if (d.det != null) detail(d.det, d.dk, d.dm, d.dc, d.dg); else if (d.edit) editTx(d.edit); else if (d.man) manForm(d.man); else if (d.card) cardForm(d.card);
   else if (d.delf) ask('이 파일의 내역을 뺄까요?', '이 파일로 들어온 결제만 사라져요.', '빼기', () => { push(); st.txs = st.txs.filter(t => t.f !== d.delf); st.files = st.files.filter(f => f.id !== d.delf); commit('뺐어요'); });
@@ -1091,7 +1161,7 @@ let store = null, seenT = 0, pushT = 0, dirty = false, syncMsg = '', dir = null,
 const setSync = m => { syncMsg = m; $('#gcon').hidden = !(GOOG && lock && !store); const e = $('#sync'); if (e) { e.textContent = m; e.title = m.startsWith('저장됨') ? WHERE : ''; } };
 const sameKey = o => lock && o?.salt === b64(lock.salt), openWith = async (o, l) => JSON.parse(await plain(o, l.key));
 const byId = (a = [], b = []) => [...a, ...b.filter(x => !a.some(y => y.id === x.id))];
-const join = (o, n) => ({ ...o, ...n, txs: E.merge(o.txs || [], n.txs || []).all, rules: { ...o.rules, ...n.rules }, cuts: { ...o.cuts, ...n.cuts }, manual: byId(n.manual, o.manual), files: byId(n.files, o.files), want: byId(n.want, o.want), income: byId(n.income, o.income), need: { ...o.need, ...n.need }, trim: { ...o.trim, ...n.trim }, goal: { ...o.goal, ...n.goal }, ended: { ...o.ended, ...n.ended }, scan: { ...o.scan, ...n.scan }, forms: { ...o.forms, ...n.forms } });
+const join = (o, n) => ({ ...o, ...n, txs: E.merge(o.txs || [], n.txs || []).all, rules: { ...o.rules, ...n.rules }, cuts: { ...o.cuts, ...n.cuts }, manual: byId(n.manual, o.manual), files: byId(n.files, o.files), want: byId(n.want, o.want), income: byId(n.income, o.income), need: { ...o.need, ...n.need }, trim: { ...o.trim, ...n.trim }, goal: { ...o.goal, ...n.goal }, sms: n.sms || o.sms, smsSeen: [...new Set([...(n.smsSeen || []), ...(o.smsSeen || [])])].slice(0, 400), smsBad: byId(n.smsBad, o.smsBad).slice(0, 30), ended: { ...o.ended, ...n.ended }, scan: { ...o.scan, ...n.scan }, forms: { ...o.forms, ...n.forms } });
 const ls = (k, v) => { try { return v === undefined ? localStorage.getItem(KEY + k) : v === null ? localStorage.removeItem(KEY + k) : localStorage.setItem(KEY + k, v); } catch { return null; } };
 const setSeen = t => { seenT = t; ls('-b', t); }; // 마지막으로 맞춘 시점. 이 뒤에 다른 기기가 저장했으면 합침
 // 바뀔 때마다 바로 저장. 저장하는 동안 또 바뀌면 끝나자마자 이어서 저장
@@ -1103,7 +1173,7 @@ let flying = null; function flush() { clearTimeout(pushT); return flying = (flyi
     dirty = false; const b = JSON.parse(await seal(JSON.stringify(bare(st)))); await store.write(b); setSeen(b.t); if (!dirty) { ls('-p', null); setSync(savedAt()); }
   } catch (e) { console.warn(e); dirty = true; if (GOOG && !store) return; setSync(e?.code === 'quota_exceeded' ? '계정 저장 공간이 가득 찼어요' : '아직 저장 못 함, 이 기기에만 있음'); } }); }
 async function pull() { if (!lock || !store || dirty || dlg.open || !ready) return; try { if (await store.time() <= seenT) return; const o = await store.read(); if (!o) return; if (!sameKey(o)) return setSync('다른 기기에서 암호가 바뀌었어요. 다시 로그인하세요.'); st = { ...EMPTY(), ...await openWith(o, lock) }; isSample = false; setSeen(o.t); await writeLocal(); draw(); setSync('다른 기기의 내역을 받아왔어요'); } catch (e) { console.warn(e); } }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (dirty) flush(); } else { pull(); scan(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (dirty) flush(); } else { pull(); scan(); smsPull(); } });
 
 function gate(o) { // 로그인 화면
   document.body.classList.add('locked');
@@ -1149,13 +1219,14 @@ async function scan(say) {
   if (!news.length) { if (say) toast('폴더에 새 파일이 없어요'); return; }
   await take(news, true); st.scan ||= {}; news.forEach(f => st.scan[f.name] = sig(f)); save();
 }
-const retry = () => { if (dirty && store && ready) flush(); }; setInterval(() => { scan(); retry(); pull(); }, 30000); addEventListener('online', retry); addEventListener('pagehide', retry);
+const retry = () => { if (dirty && store && ready) flush(); }; let smsTick = 0; setInterval(() => { scan(); retry(); pull(); if (!document.hidden && ++smsTick % 4 === 0) smsPull(); }, 30000); addEventListener('online', retry); addEventListener('pagehide', retry);
 
 const enter = async (s, d) => {
   if (s?.v === 1) { st = { ...EMPTY(), ...s }; isSample = false; } else { st = { ...EMPTY(), txs: E.sample(), income: [{ id: 's', name: '예시 월급', amt: 4200000, owner: '' }] }; isSample = true; }
   if (d?.ym) ym = d.ym; if (d?.planYm) planYm = d.planYm; if (d?.own) own = d.own; if (d?.flt) flt = d.flt;
   if (st.gk) { setKey(st.gk); delete st.gk; } else if (!gk) setKey(null); loadAI(); ready = true; draw(); if (lock && !isSample) { await writeLocal(); if (dirty) later(); else if (store) setSync(WHERE); }
   if (d?.y) scrollTo(0, d.y); else if (location.hash.length > 1) go(location.hash.slice(1));
+  setTimeout(smsPull, 800);
   if (d?.man) { manForm(d.man.id); for (const k in d.man.v) if ($('#' + k)) $('#' + k).value = d.man.v[k]; } else scan();
 };
 // ---------- 구글 계정 로그인 (웹에 올려서 쓰는 버전) ----------

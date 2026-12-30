@@ -44,7 +44,7 @@ main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;paddin
 .ts path{fill:none;stroke:var(--c);stroke-linejoin:round;stroke-linecap:round;transition:d .35s,opacity .2s}.ts path.hit{stroke:transparent;stroke-width:14;cursor:pointer;transition:none}.ts circle{fill:var(--c);stroke:var(--box);stroke-width:2;transition:cy .35s,opacity .2s}.ts circle.o{fill:var(--box);stroke:var(--c)}.ts{cursor:pointer}.ts.dim{opacity:.13}.ts.dim.hv{opacity:.75}.ts .vls{display:none}.ts:is(.lab,.hv) .vls{display:inline}.ts.lab:not(.hv) .vl.alt{display:none}.ts.hv path:not(.hit){stroke-width:3px}.ts.hv circle{r:4.5px}.ts .vl{fill:var(--ink);font-weight:700;text-anchor:middle;paint-order:stroke;stroke:var(--box);stroke-width:3px;stroke-linejoin:round}.tg .el{fill:var(--ink);font-weight:600;font-size:12px}
 .hov rect{fill:transparent;cursor:crosshair}
 .tip{position:absolute;top:6px;z-index:5;background:var(--box);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px #0002;padding:7px 10px;font-size:12px;pointer-events:none;min-width:170px}.tip ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:1px}.tip li{display:grid;grid-template-columns:10px 1fr auto;gap:6px;align-items:center}.tip li i{width:8px;height:8px;border-radius:50%}.tip li.on{font-weight:700}.tip li.dim{opacity:.55}
-.tw{overflow-x:auto;margin-top:6px}.tt{font-size:12px;white-space:nowrap}.tt td,.tt th{padding:2px 6px}.tt tr.on{font-weight:700;background:var(--line)}
+.warn{font-size:12.5px;background:light-dark(#fff4e5,#3a2a14);border-radius:6px;padding:5px 8px;margin:4px 0}.warn .txt{min-height:0;padding:0 2px;font-weight:700;text-decoration:underline}.tw{overflow-x:auto;margin-top:6px}.tt{font-size:12px;white-space:nowrap}.tt td,.tt th{padding:2px 6px}.tt tr.on{font-weight:700;background:var(--line)}
 .gi{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:3px 0}.gi>div{min-width:0}.gi>div>:is(.nm,.t){display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}.gi>div>.sub{display:block;font-size:12px;line-height:1.3}.gi input{width:88px;min-height:28px!important;padding:2px 6px!important;text-align:right}.gi .end{font-size:12px;min-height:26px;padding:0 7px;border-radius:5px;font-weight:400;color:var(--sub)}.gi>.end{min-width:58px}.gi h4 .end{min-height:20px;padding:0 5px}.gi.no :is(.nm,.t){text-decoration:line-through;color:var(--sub)}.gi.no input{color:var(--sub)}.gi [aria-pressed=true]{background:light-dark(#e3f4ea,#1d3a2b);border-color:light-dark(#8fcfab,#3c7256);color:var(--ink)}.sg>.gi .num{font-weight:700}#comp .sg>ul .gi{border-bottom:1px solid var(--line)}#comp .sg>ul .gi:last-child{border:0}.gt{position:sticky;top:-6px;z-index:2;background:var(--box);padding:6px 0 7px;border-bottom:1px solid var(--line);display:grid;gap:3px}.dnc{color:light-dark(#1f7a4a,#8ed6ae)}.gt .big{font-size:22px;letter-spacing:-.02em}@media(pointer:coarse){.gi input{min-height:40px!important;width:100px}.gi .end{min-height:38px}}
 #cut button.nm{background:none;color:inherit;border:0}
 #cut{background:var(--mint);color:#0b2017}#cut .bar,#cut .row{border-color:#0b201730}#cut .sub{color:#24513b}#cut button{background:#0b2017;color:#fff;border-color:#0b2017}
@@ -344,10 +344,11 @@ const Engine = (() => {
     const months = []; for (let i = ymNum(lo); i <= ymNum(hi); i++) months.push(ymStr(i));
     const cover = months.length, fixed = [];
 
+    for (const p of txs) if (p.pm && p.cv && p.n) { const a = ymNum(p.i0 || ymOf(p.d)), b = a + p.n - 1; for (const t of txs) if (t !== p && !t.pm && t.key === p.cv && Math.abs(t.a - p.pm) <= p.pm * .03 && ymNum(ymOf(t.d)) >= a - 1 && ymNum(ymOf(t.d)) <= b + 1) t.cov = p.id; }
     const groups = new Map(); // 가맹점별
     for (const t of txs) {
       const k = t.k || rules[t.key]?.k;
-      if (k) t.kind = k; else if (t.x) t.kind = '제외'; else if (t.n) t.kind = '할부';
+      if (t.cov) t.kind = '제외'; else if (t.pm) t.kind = '할부'; else if (k) t.kind = k; else if (t.x) t.kind = '제외'; else if (t.n) t.kind = '할부';
       if (t.kind === '할부' && !t.n) t.kind = '간헐';
       if (!t.kind || t.kind === '고정') (groups.get(t.key) || groups.set(t.key, []).get(t.key)).push(t);
     }
@@ -400,7 +401,7 @@ const Engine = (() => {
     fixed.forEach(f => { f.cut = !!cuts[f.key]; const e = ended[f.key]; if (e) { if (!f.manual && lastDay[f.mkey] > e) f.again = true; else { f.active = false; f.ended = e; } } }); fixed.forEach(f => f.need = needOf(f.manual ? 'm:' + f.manual : f.mkey, f.cat)); fixed.sort((a, b) => b.active - a.active || b.monthly - a.monthly);
 
     const inst = txs.filter(t => t.kind === '할부').map(t => {
-      const start = t.i0 || ymOf(t.d), per = Math.floor(t.a / t.n), end = ymAdd(start, t.n - 1);
+      const start = t.i0 || ymOf(t.d), per = t.pm || Math.floor(t.a / t.n), end = ymAdd(start, t.n - 1);
       const paid = Math.min(t.n, Math.max(0, ymNum(nowYm) - ymNum(start) + 1));
       return { id: t.id, name: t.m, card: t.c, owner: t.o, cat: t.cat, total: t.a, n: t.n, per, start, end, paid, left: t.n - paid, leftAmt: paid ? per * (t.n - paid) : t.a, est: t.e, done: paid >= t.n && end < nowYm, at: ym => { const i = ymNum(ym) - ymNum(start); return i < 0 || i >= t.n ? 0 : i === 0 ? t.a - per * (t.n - 1) : per; } };
     }).sort((a, b) => a.done - b.done || (a.end < b.end ? -1 : 1));
@@ -717,7 +718,8 @@ const V = {
   },
   installment() {
     const on = R.inst.filter(i => !i.done), done = R.inst.filter(i => i.done), li = i => `<li class="${i.done ? 'off' : ''}" style="padding:3px 0"><div class="ln" style="border:0;padding:0"><div>${detI(i.id, i.name)} <span class="sub">${i.paid}/${i.n}, ${i.end.slice(2, 4)}년 ${mS(i.end)}까지, ${esc(i.card)}${i.est ? ', 총액 추정' : ''}</span></div>${won(i.per)}</div><span class="track"><i style="width:${i.paid / i.n * 100}%;background:var(--k2)"></i></span></li>`;
-    return P('installment', `할부 ${on.length}건`, `<span class="sub">남은 돈</span>${won(E.sum(on.map(i => i.leftAmt)))}<button data-act="addinsts">할부 넣기</button>`, `<ul>${on.map(li).join('') || '<li class="empty">진행 중인 할부가 없어요. 할부 넣기를 눌러 카드 명세서의 할부 목록을 붙여넣으세요.</li>'}</ul>${done.length ? `<details><summary class="sub" style="cursor:pointer;padding:4px 0">끝난 할부 ${done.length}건</summary><ul>${done.map(li).join('')}</ul></details>` : ''}<p class="sub" style="font-size:12px;margin-top:4px">명세서로 넣은 할부는 회차에 맞춰 계산해요. 엑셀로 들어온 할부는 결제한 달부터 똑같이 나눠서 청구와 한 달 차이 날 수 있고, 수수료는 빠져 있어요.</p>`, 's4');
+    const odd = on.filter(i => { const t = st.txs.find(x => x.id === i.id); return t && !t.pm && recRows(t).ms.length >= 3; });
+    return P('installment', `할부 ${on.length}건`, `<span class="sub">남은 돈</span>${won(E.sum(on.map(i => i.leftAmt)))}<button data-act="addinsts">할부 넣기</button>`, `${odd.map(i => `<p class="warn">${esc(i.name)}: 같은 금액 ${i.total.toLocaleString()}원이 매달 따로 청구되고 있어요. 매달 청구되는 할부금이면 <button class="txt" data-edit="${esc(i.id)}">고치기</button>를 누르세요.</p>`).join('')}<ul>${on.map(li).join('') || '<li class="empty">진행 중인 할부가 없어요. 할부 넣기를 눌러 카드 명세서의 할부 목록을 붙여넣으세요.</li>'}</ul>${done.length ? `<details><summary class="sub" style="cursor:pointer;padding:4px 0">끝난 할부 ${done.length}건</summary><ul>${done.map(li).join('')}</ul></details>` : ''}<p class="sub" style="font-size:12px;margin-top:4px">명세서로 넣은 할부는 회차에 맞춰 계산해요. 엑셀로 들어온 할부는 결제한 달부터 똑같이 나눠서 청구와 한 달 차이 날 수 있고, 수수료는 빠져 있어요.</p>`, 's4');
   },
   sched() {
     const p = R.plan(planYm);
@@ -777,20 +779,38 @@ const cardList = () => `<datalist id="cl">${[...new Set(st.txs.map(t => t.c))].m
 dlg.addEventListener('submit', e => { e.preventDefault(); const f = onOk; if (f && f() !== false) { onClose = null; if (onOk === f) dlg.close(); } });
 dlg.addEventListener('close', () => { if (dlg.open) return; const c = onClose; onClose = onOk = null; dlg.innerHTML = ''; c?.(); });
 
+// 매달 같은 금액으로 청구된 줄들 (할부금이 매달 따로 찍힌 것). pm 할부는 그 할부가 덮는 줄
+function recRows(t) {
+  const key = t.cv || t.key || E.norm(t.m), per = t.pm || t.a, l = st.txs.filter(x => x.id !== t.id && !x.pm && !x.x && E.norm(x.m) === key && Math.abs(x.a - per) <= per * .03);
+  if (!t.pm) l.push(st.txs.find(x => x.id === t.id)); const ms = [...new Set(l.map(x => x.d.slice(0, 7)))].sort(); return { l, ms, per, key };
+}
+const runLen = ms => { let k = 1; for (let i = ms.length - 1; i > 0 && E.ymAdd(ms[i - 1], 1) === ms[i]; i--) k++; return k; };
 function editTx(id) {
   const t = R.txs.find(t => t.id === id); if (!t) return;
-  const same = R.txs.filter(x => x.key === t.key).length;
+  const same = R.txs.filter(x => x.key === t.key).length, rc = recRows(t), pm0 = !!t.pm || (rc.ms.length >= 2 && (t.kind === '고정' || t.kind === '할부' && !t.pm));
   showDlg(`<h2>${esc(t.m)}</h2><p class="sub">${meta(t.d.replaceAll('-', '.'), t.c, t.a.toLocaleString() + '원')}</p><div class="g2"><label>구분<select id="e-kind">${optList([...E.KINDS, '제외'], t.kind)}</select></label><label>분류<select id="e-cat">${optList(E.CATNAMES, t.cat)}</select></label></div>
-    <label id="e-nw">할부 개월 수<input id="e-n" type="number" inputmode="numeric" min="2" max="60" value="${t.n || ''}"></label><label id="e-sw">적용 범위<select id="e-scope"><option value="all">${same > 1 ? `이 가맹점 ${same}건 전부와 앞으로 가져올 내역` : '이 가맹점은 앞으로도'}</option><option value="one">이 결제만</option></select></label>
+    ${rc.ms.length >= 2 || t.pm ? `<div id="e-pmw" class="g2" style="grid-template-columns:1fr"><label class="chk"><input type="radio" name="e-pm" value="1" ${pm0 ? 'checked' : ''}> 매달 ${rc.per.toLocaleString()}원씩 청구되는 할부예요 <span class="sub">(${rc.ms.length}달 보임)</span></label><label class="chk"><input type="radio" name="e-pm" value="0" ${pm0 ? '' : 'checked'}> 이 결제 ${t.a.toLocaleString()}원을 나눠 내요</label></div>` : ''}
+    <div class="g2" id="e-nw"><label><span id="e-nl">할부 개월 수</span><input id="e-n" type="number" inputmode="numeric" min="2" max="60" value="${t.n || ''}"></label><label id="e-rw">${mS(rc.ms.at(-1) || R.nowYm)} 청구가 몇 회차였나요<input id="e-r" type="number" inputmode="numeric" min="1" max="60" placeholder="${runLen(rc.ms)}" value="${t.pm ? E.ymNum(rc.ms.at(-1) || R.nowYm) - E.ymNum(t.i0) + 1 : ''}"></label></div><label id="e-sw">적용 범위<select id="e-scope"><option value="all">${same > 1 ? `이 가맹점 ${same}건 전부와 앞으로 가져올 내역` : '이 가맹점은 앞으로도'}</option><option value="one">이 결제만</option></select></label>
     <p class="sub">제외는 내 계좌끼리 옮긴 돈처럼 지출이 아닌 것에 쓰세요.</p><p class="err" id="e-err" hidden></p>${ACT('바꾸기', '<button type="button" class="txt" data-act="reset">자동 분류로</button>')}`, () => {
-    const k = $('#e-kind').value, g = $('#e-cat').value, n = +$('#e-n').value, o = st.txs.find(x => x.id === id);
+    const k = $('#e-kind').value, g = $('#e-cat').value, n = +$('#e-n').value, o = st.txs.find(x => x.id === id), pm = k === '할부' && dlg.querySelector('[name=e-pm]:checked')?.value === '1';
+    if (pm) { // 매달 청구 할부: 청구 줄들은 할부 하나로 묶고 그 기간 줄은 뺌
+      const er = m => { $('#e-err').textContent = m; $('#e-err').hidden = false; return false; }, last = rc.ms.at(-1), rd = +$('#e-r').value || runLen(rc.ms);
+      if (!(n >= 2 && n <= 60)) return er('총 몇 개월 할부인지 2에서 60 사이로 넣어 주세요.'); if (rd > n) return er('회차가 총 개월 수보다 클 수 없어요.');
+      push(); const start = E.ymAdd(last, 1 - rd), keep = t.pm ? o : null;
+      rc.l.forEach(x => { if (x.n && !x.pm) { delete x.n; delete x.e; delete x.i0; } if (x.k === '할부') delete x.k; });
+      st.txs = st.txs.filter(x => !(x.pm && x.cv === rc.key && x !== keep));
+      const src = rc.l.find(x => x.d.startsWith(last)) || o, p = keep || { id: E.uid() };
+      Object.assign(p, { d: start + '-01', m: src.m, a: rc.per * n, c: src.c, o: src.o || '', n, i0: start, pm: rc.per, cv: rc.key, e: 1 }); if (g !== t.cat) p.g = g; if (!keep) st.txs.push(p);
+      return void commit(`매달 ${rc.per.toLocaleString()}원 할부로 묶었어요 (${mL(start)}부터 ${n}개월)`);
+    }
+    if (t.pm && k !== '할부') { push(); st.txs = st.txs.filter(x => x.id !== id); commit('매달 청구 할부를 풀었어요'); return; }
     if (k === '할부' && !(n >= 2 && n <= 60)) { $('#e-err').textContent = '할부 개월 수를 2에서 60 사이로 넣어 주세요.'; $('#e-err').hidden = false; return false; }
     push(); const one = k === '할부' || $('#e-scope').value === 'one';
     if (one) { if (k === '할부') { o.n = n; delete o.k; delete o.e; } else if (k !== t.kind || o.k) o.k = k; if (g !== t.cat || o.g) o.g = g; if (k === '할부') o.k = '할부'; }
     else { st.rules[t.key] = { k: k === t.kind ? st.rules[t.key]?.k : k, g }; st.txs.forEach(x => { if (E.norm(x.m) === t.key) { delete x.k; delete x.g; } }); }
     commit('분류를 바꿨어요');
   });
-  const sync = () => { const h = $('#e-kind').value === '할부'; $('#e-nw').hidden = !h; $('#e-nw').style.display = h ? '' : 'none'; $('#e-sw').style.display = h ? 'none' : ''; }; $('#e-kind').onchange = sync; sync();
+  const sync = () => { const h = $('#e-kind').value === '할부', p = h && dlg.querySelector('[name=e-pm]:checked')?.value === '1'; $('#e-nw').style.display = h ? '' : 'none'; $('#e-sw').style.display = h ? 'none' : ''; const w = $('#e-pmw'); if (w) w.style.display = h ? '' : 'none'; $('#e-rw').style.display = p ? '' : 'none'; $('#e-nl').textContent = p ? '총 몇 개월 할부인가요' : '할부 개월 수'; }; $('#e-kind').onchange = sync; dlg.querySelectorAll('[name=e-pm]').forEach(x => x.onchange = sync); sync();
   dlg.querySelector('[data-act=reset]').onclick = () => { push(); delete st.rules[t.key]; const o = st.txs.find(x => x.id === id); delete o.k; delete o.g; dlg.close(); commit('자동 분류로 되돌렸어요'); };
 }
 function manForm(id) {

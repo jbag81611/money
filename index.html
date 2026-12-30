@@ -1387,7 +1387,9 @@ async function gLogin() { // 로그인하고 드라이브의 내역(없으면 nu
 let upP = false; // 아이디 정보를 드라이브에 올려야 함
 async function attach() { // 가진 연결로 드라이브에 다시 붙음
   const s = driveStore(), f = await s.raw(), me = b64(lock.salt), was = gmail; await who(); const other = was && gmail && was !== gmail; if (was) gmail = was;
-  if (other || (f ? f.s !== me : head?.s !== me || head.saved)) { tok = ''; keepSess(); throw Error(f || other ? '다른 구글 계정이에요. 처음 로그인한 계정을 골라 주세요.' : '이 구글 계정에는 저장된 내역이 없어요. 처음 로그인한 계정을 골라 주세요.'); }
+  const same = !!was && !other;
+  if (!f && head && (head.s !== me || head.saved) && same) { head = { k: head.k, s: me, p: head.p }; if (!isSample) { dirty = true; ls('-p', 1); } } // 같은 계정인데 드라이브 파일이 없어졌으면 지금 내역으로 다시 만듦
+  else if (other || (f ? f.s !== me : head?.s !== me || head.saved)) { tok = ''; keepSess(); throw Error(f || other ? '다른 구글 계정이에요. 처음 로그인한 계정을 골라 주세요.' : '이 구글 계정에는 저장된 내역이 없어요. 처음 로그인한 계정을 골라 주세요.'); }
   if (f) head = { k: f.k, s: f.s, saved: 1, p: head?.p }; if (syncP(f) && !isSample) { dirty = true; ls('-p', 1); } store = s; keepSess(); draw(); setSync(isSample ? '구글에 연결됨' : dirty ? '저장 중' : '구글 드라이브에 저장됨'); if (dirty) await flush(); else await pull();
 }
 // 구글 연결은 구글 정책상 약 1시간마다 끝남. 쓰는 중에는 끝나기 10분 전부터 누를 때 조용히 이어 붙이고,

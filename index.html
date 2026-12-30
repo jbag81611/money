@@ -1389,7 +1389,10 @@ let nofile = null; // 드라이브에 파일이 없을 때 고른 계정 { tok, 
 async function attach(force) { // 가진 연결로 드라이브에 다시 붙음. force: 파일이 없는 이 계정에 지금 내역을 저장
   const s = driveStore(), f = await s.raw(), me = b64(lock.salt), was = gmail; await who(); const gmail2 = gmail, other = was && gmail && was !== gmail; if (was) gmail = was; if (force && gmail2) gmail = gmail2;
   const same = !!was && !other || !!force;
-  if (!f && head && (head.s !== me || head.saved) && same) { head = { k: head.k, s: me, p: head.p }; if (!isSample) { dirty = true; ls('-p', 1); } } // 같은 계정인데 드라이브 파일이 없어졌으면 지금 내역으로 다시 만듦
+  if (!f && same && !head?.k) { // 이 기기 로그인 정보에 드라이브용 열쇠가 없으면, 지금 열려 있는 내역을 새 열쇠로 잠가 새로 저장
+    const k = crypto.getRandomValues(new Uint8Array(32)), sl = crypto.getRandomValues(new Uint8Array(16)); head = { k: b64(k), s: b64(sl) }; lock = { key: await impKey(k), salt: sl }; ls('-id', null);
+    if (!isSample) { dirty = true; ls('-p', 1); await writeLocal(); } kept && await kv('put', lock, 'key').catch(() => {});
+  } else if (!f && head && (head.s !== me || head.saved) && same) { head = { k: head.k, s: me, p: head.p }; if (!isSample) { dirty = true; ls('-p', 1); } } // 같은 계정인데 드라이브 파일이 없어졌으면 지금 내역으로 다시 만듦
   else if (other || (f ? f.s !== me : head?.s !== me || head.saved)) { if (!f) nofile = { tok, mail: gmail2 || gmail }; tok = ''; keepSess(); throw Error(f ? '이 구글 계정에는 다른 내역이 저장돼 있어요. 처음 로그인한 계정을 골라 주세요.' : `${esc(gmail2 || '이 구글 계정')}에는 저장된 내역이 없어요.`); }
   if (f) head = { k: f.k, s: f.s, saved: 1, p: head?.p }; if (syncP(f) && !isSample) { dirty = true; ls('-p', 1); } store = s; keepSess(); draw(); setSync(isSample ? '구글에 연결됨' : dirty ? '저장 중' : '구글 드라이브에 저장됨'); if (dirty) await flush(); else await pull();
 }

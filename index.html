@@ -1385,11 +1385,12 @@ async function gLogin() { // 로그인하고 드라이브의 내역(없으면 nu
   let mine = null; try { mine = JSON.parse(ls('-id')); } catch {} if (mine && sameKey(L) && (!head.p || mine.t > head.p.t)) head.p = mine; upP = syncP(f); return f?.b || null;
 }
 let upP = false; // 아이디 정보를 드라이브에 올려야 함
-async function attach() { // 가진 연결로 드라이브에 다시 붙음
-  const s = driveStore(), f = await s.raw(), me = b64(lock.salt), was = gmail; await who(); const other = was && gmail && was !== gmail; if (was) gmail = was;
-  const same = !!was && !other;
+let nofile = null; // 드라이브에 파일이 없을 때 고른 계정 { tok, mail }
+async function attach(force) { // 가진 연결로 드라이브에 다시 붙음. force: 파일이 없는 이 계정에 지금 내역을 저장
+  const s = driveStore(), f = await s.raw(), me = b64(lock.salt), was = gmail; await who(); const gmail2 = gmail, other = was && gmail && was !== gmail; if (was) gmail = was; if (force && gmail2) gmail = gmail2;
+  const same = !!was && !other || !!force;
   if (!f && head && (head.s !== me || head.saved) && same) { head = { k: head.k, s: me, p: head.p }; if (!isSample) { dirty = true; ls('-p', 1); } } // 같은 계정인데 드라이브 파일이 없어졌으면 지금 내역으로 다시 만듦
-  else if (other || (f ? f.s !== me : head?.s !== me || head.saved)) { tok = ''; keepSess(); throw Error(f || other ? '다른 구글 계정이에요. 처음 로그인한 계정을 골라 주세요.' : '이 구글 계정에는 저장된 내역이 없어요. 처음 로그인한 계정을 골라 주세요.'); }
+  else if (other || (f ? f.s !== me : head?.s !== me || head.saved)) { if (!f) nofile = { tok, mail: gmail2 || gmail }; tok = ''; keepSess(); throw Error(f ? '이 구글 계정에는 다른 내역이 저장돼 있어요. 처음 로그인한 계정을 골라 주세요.' : `${esc(gmail2 || '이 구글 계정')}에는 저장된 내역이 없어요.`); }
   if (f) head = { k: f.k, s: f.s, saved: 1, p: head?.p }; if (syncP(f) && !isSample) { dirty = true; ls('-p', 1); } store = s; keepSess(); draw(); setSync(isSample ? '구글에 연결됨' : dirty ? '저장 중' : '구글 드라이브에 저장됨'); if (dirty) await flush(); else await pull();
 }
 // 구글 연결은 구글 정책상 약 1시간마다 끝남. 쓰는 중에는 끝나기 10분 전부터 누를 때 조용히 이어 붙이고,
@@ -1407,7 +1408,7 @@ function gNeed() { // 로그인 화면 다시 띄우기
   if (!GOOG || !lock || store || $('#relog')) return; document.body.classList.add('locked'); dlg.open && dlg.close();
   $('#gate').innerHTML = `<div id="login"><h2 id="relog">다시 로그인해 주세요</h2><p style="font-size:15px">구글 로그인이 끝났어요. ${gmail ? '<b>' + esc(gmail) + '</b>로 ' : ''}다시 로그인하면 바로 이어서 저장해요.${dirty ? ' 그동안 바꾼 내용은 이 기기에 잠겨 있어요.' : ''}</p><button class="go" id="g-re">Google 계정으로 로그인</button><p class="err" id="lk-err" role="alert"></p><button class="txt" id="g-out">로그아웃</button></div>`;
   loadGsi().catch(e => { $('#lk-err').textContent = e.message; });
-  $('#g-re').onclick = async () => { const b = $('#g-re'); b.disabled = true; b.textContent = '구글 창에서 계속하세요'; const e = await reGoogle(); if (e) { $('#lk-err').textContent = e; b.disabled = false; b.textContent = 'Google 계정으로 로그인'; } };
+  $('#g-re').onclick = async () => { const b = $('#g-re'); b.disabled = true; b.textContent = '구글 창에서 계속하세요'; nofile = null; const e = await reGoogle(); if (e) { $('#lk-err').innerHTML = esc(e).replace(/&lt;\/?b&gt;/g, '') + (nofile ? `<br><button type="button" class="go" id="g-force" style="margin-top:8px;width:100%">${esc(nofile.mail || '이 계정')}에 지금 내역 저장하기</button><span class="sub" style="display:block;margin-top:4px">처음 쓰던 계정이 맞으면 누르세요. 이 기기에 있는 내역으로 드라이브 저장을 새로 시작해요.</span>` : ''); b.disabled = false; b.textContent = 'Google 계정으로 로그인'; const fb = $('#g-force'); if (fb) fb.onclick = async () => { fb.disabled = true; fb.textContent = '저장하는 중'; try { tok = nofile.tok; await attach(true); gDone(); toast('구글 드라이브에 저장했어요'); } catch (x) { $('#lk-err').textContent = /[가-힣]/.test(x.message) ? x.message : '저장하지 못했어요. 다시 로그인해 주세요.'; } }; } };
   $('#g-out').onclick = () => logout(true);
 }
 function gDone() { if (!$('#relog')) return; document.body.classList.remove('locked'); $('#gate').innerHTML = ''; draw(); }

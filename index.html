@@ -1262,6 +1262,7 @@ const dbStore = db => { const D = p => db.doc('vault/' + p), meta = async () => 
   write: async b => { const old = await meta(), { ct, ...h } = b, gen = b.t.toString(36), n = Math.ceil(ct.length / 200000); for (let i = 0; i < n; i++) await D(gen + '-' + i).set({ c: ct.slice(i * 200000, (i + 1) * 200000) }); await D('meta').set({ ...h, gen, n }); if (old && old.gen !== gen) for (let i = 0; i < old.n; i++) await D(old.gen + '-' + i).delete().catch(() => {}); },
   clear: async () => { const m = await meta(); if (!m) return; await D('meta').delete(); for (let i = 0; i < m.n; i++) await D(m.gen + '-' + i).delete().catch(() => {}); } }; };
 const SAVEF = '지출정리_저장.json', dirStore = h => { const read = async () => { try { return JSON.parse(await (await (await h.getFileHandle(SAVEF)).getFile()).text()); } catch (e) { if (e.name === 'NotFoundError') return null; throw e; } }; return { read, time: async () => (await read())?.t || 0, write: async b => { const w = await (await h.getFileHandle(SAVEF, { create: true })).createWritable(); await w.write(JSON.stringify(b)); await w.close(); }, clear: () => h.removeEntry(SAVEF).catch(() => {}) }; };
+const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(KEY) : null; // 같은 브라우저의 다른 탭에 저장했다고 알림
 let store = null, seenT = 0, pushT = 0, dirty = false, syncMsg = '', dir = null, dirOk = false;
 const setSync = m => { syncMsg = m; const e = $('#sync'); if (e) { e.textContent = (GOOG && typeof gmail !== 'undefined' && gmail && lock ? gmail.split('@')[0] + ' · ' : '') + m; e.title = m.startsWith('저장됨') ? WHERE : ''; } };
 const sameKey = o => lock && o?.salt === b64(lock.salt), openWith = async (o, l) => JSON.parse(await plain(o, l.key));
@@ -1275,9 +1276,9 @@ const savedAt = () => { const d = new Date(); return '저장됨 ' + d.getHours()
 let flying = null; function flush() { clearTimeout(pushT); return flying = (flying || Promise.resolve()).then(async () => {
   if (!lock || !store || !dirty) return; try {
     if (await store.time() > seenT) { const o = await store.read(); if (o && !sameKey(o)) { if (!GOOG) return setSync('저장 안 됨: 다른 암호로 저장된 내역이 있어요. 로그아웃 후 다시 로그인하세요.'); await adopt(await store.raw()); } else if (o) { setSeen(o.t); st = join(await openWith(o, lock), st); st.t = Math.max(Date.now(), seenT + 1); await writeLocal(); draw(); } }
-    dirty = false; const b = JSON.parse(await seal(JSON.stringify(bare(st)))); await store.write(b); setSeen(b.t); if (!dirty) { ls('-p', null); setSync(savedAt()); }
+    dirty = false; const b = JSON.parse(await seal(JSON.stringify(bare(st)))); await store.write(b); setSeen(b.t); bc?.postMessage(b.t); if (!dirty) { ls('-p', null); setSync(savedAt()); }
   } catch (e) { console.warn(e); dirty = true; if (GOOG && !store) return; setSync(e?.code === 'quota_exceeded' ? '계정 저장 공간이 가득 찼어요' : '아직 저장 못 함, 이 기기에만 있음'); } }); }
-async function pull() { if (!lock || !store || dirty || dlg.open || !ready) return; try { if (await store.time() <= seenT) return; const o = await store.read(); if (!o) return; if (!sameKey(o)) { if (!GOOG) return setSync('다른 기기에서 암호가 바뀌었어요. 다시 로그인하세요.'); await adopt(await store.raw()); return flush(); } const r = await openWith(o, lock), lost = (st.txs?.length || 0) - (r.txs?.length || 0); if (!isSample && lost > 10) { st = join(r, st); st.t = Math.max(Date.now(), o.t + 1); setSeen(o.t); await writeLocal(); draw(); dirty = true; ls('-p', 1); return flush(); } st = { ...EMPTY(), ...r }; isSample = false; setSeen(o.t); await writeLocal(); draw(); setSync('다른 기기의 내역을 받아왔어요'); } catch (e) { console.warn(e); } }
+async function pull() { if (!lock || !store || dirty || dlg.open || !ready || document.activeElement?.matches?.('#app input,#app textarea,#app select,main input,main textarea,main select')) return; try { if (await store.time() <= seenT) return; const o = await store.read(); if (!o) return; if (!sameKey(o)) { if (!GOOG) return setSync('다른 기기에서 암호가 바뀌었어요. 다시 로그인하세요.'); await adopt(await store.raw()); return flush(); } const r = await openWith(o, lock), n0 = st.txs?.length || 0, n1 = r.txs?.length || 0; if (!isSample && n0 > 10 && n1 * 5 < n0) { st = join(r, st); st.t = Math.max(Date.now(), o.t + 1); setSeen(o.t); await writeLocal(); draw(); dirty = true; ls('-p', 1); return flush(); } st = { ...EMPTY(), ...r }; isSample = false; setSeen(o.t); await writeLocal(); draw(); setSync('다른 기기의 내역을 받아왔어요'); } catch (e) { console.warn(e); } }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (dirty) flush(); } else { pull(); scan(); smsPull(); } });
 
 function gate(o) { // 로그인 화면
@@ -1325,6 +1326,8 @@ async function scan(say) {
   await take(news, true); st.scan ||= {}; news.forEach(f => st.scan[f.name] = sig(f)); save();
 }
 const retry = () => { if (dirty && store && ready) flush(); }; let smsTick = 0; setInterval(() => { scan(); retry(); pull(); if (!document.hidden && ++smsTick % 4 === 0) smsPull(); }, 30000); addEventListener('online', retry); addEventListener('pagehide', retry);
+setInterval(() => { if (!document.hidden && store) pull(); }, 4000); // 다른 기기에서 바꾼 것을 몇 초 안에 받아옴
+if (bc) bc.onmessage = () => { if (store) pull(); };
 
 const enter = async (s, d) => {
   if (s?.v === 1) { st = { ...EMPTY(), ...s }; isSample = false; } else { st = { ...EMPTY(), txs: E.sample(), income: [{ id: 's', name: '예시 월급', amt: 4200000, owner: '' }] }; isSample = true; }
@@ -1347,7 +1350,7 @@ const askTok = () => new Promise((ok, no) => {
 });
 async function gapi(path, o = {}) {
   const r = await fetch(DAPI + path, { ...o, headers: { ...o.headers, Authorization: 'Bearer ' + tok } });
-  if (r.status === 401) { tok = ''; tokEnd = 0; store = null; keepSess(); gNeed(); throw Error('expired'); }
+  if (r.status === 401) { tok = ''; tokEnd = 0; store = null; keepSess(); sleepG(); throw Error('expired'); }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw Error(/has not been used|disabled/i.test(j.error?.message || '') ? '구글 클라우드에서 Google Drive API를 켜 주세요.' : r.status === 403 ? '구글 드라이브가 저장을 거절했어요.' : 'drive ' + r.status); }
   return r;
 }
@@ -1416,16 +1419,24 @@ function renew() {
   reGoogle(true);
 }
 document.addEventListener('click', e => { if (!dlg.open && !e.target.closest?.('#acct,#gate')) renew(); });
-function gCheck() { if (GOOG && lock && ready && store && tokEnd && tokEnd < Date.now() + 15000) { store = null; tok = ''; gNeed(); } }
+function gCheck() { if (GOOG && lock && ready && store && tokEnd && tokEnd < Date.now() + 15000) { store = null; tok = ''; sleepG(); } }
+// 구글 연결이 끝난 상태: 로그인 화면을 띄우지 않고 이 기기에 있는 내역으로 계속 씀. 다음에 누르는 순간 구글 창이 잠깐 떴다 닫히며 이어 붙음
+let sleeping = false; function sleepG() { sleeping = true; setSync('구글과 맞추는 중 · 아무 곳이나 누르면 이어져요'); }
+async function wake() {
+  if (!sleeping || !GOOG || !lock || !ready || store || asking) return; sleeping = false; setSync('구글과 맞추는 중');
+  const e = await reGoogle(); if (e && !store) { if (nofile) { sleeping = false; gNeed(); return reErr(e); } sleeping = true; setSync('구글에 연결 못 함 · 다시 누르면 이어서 해 볼게요'); }
+}
+addEventListener('pointerdown', () => { if (sleeping) wake(); }, true); addEventListener('keydown', () => { if (sleeping) wake(); }, true);
 setInterval(gCheck, 15000); document.addEventListener('visibilitychange', () => { if (!document.hidden) gCheck(); });
 function gNeed() { // 로그인 화면 다시 띄우기
   if (!GOOG || !lock || store || $('#relog')) return; document.body.classList.add('locked'); dlg.open && dlg.close();
   $('#gate').innerHTML = `<div id="login"><h2 id="relog">다시 로그인해 주세요</h2><p style="font-size:15px">구글 로그인이 끝났어요. ${gmail ? '<b>' + esc(gmail) + '</b>로 ' : ''}다시 로그인하면 바로 이어서 저장해요.${dirty ? ' 그동안 바꾼 내용은 이 기기에 잠겨 있어요.' : ''}</p><button class="go" id="g-re">Google 계정으로 로그인</button><p class="err" id="lk-err" role="alert"></p><button class="txt" id="g-out">로그아웃</button></div>`;
   loadGsi().catch(e => { $('#lk-err').textContent = e.message; });
-  $('#g-re').onclick = async () => { const b = $('#g-re'); b.disabled = true; b.textContent = '구글 창에서 계속하세요'; nofile = null; const e = await reGoogle(); if (e) { $('#lk-err').innerHTML = esc(e).replace(/&lt;\/?b&gt;/g, '') + (nofile ? `<br><button type="button" class="go" id="g-force" style="margin-top:8px;width:100%">${esc(nofile.mail || '이 계정')}에 지금 내역 저장하기</button><span class="sub" style="display:block;margin-top:4px">처음 쓰던 계정이 맞으면 누르세요. 이 기기에 있는 내역으로 드라이브 저장을 새로 시작해요.</span>` : ''); b.disabled = false; b.textContent = 'Google 계정으로 로그인'; const fb = $('#g-force'); if (fb) fb.onclick = async () => { fb.disabled = true; fb.textContent = '저장하는 중'; try { tok = nofile.tok; await attach(true); gDone(); toast('구글 드라이브에 저장했어요'); } catch (x) { $('#lk-err').textContent = /[가-힣]/.test(x.message) ? x.message : '저장하지 못했어요. 다시 로그인해 주세요.'; } }; } };
+  $('#g-re').onclick = async () => { const b = $('#g-re'); b.disabled = true; b.textContent = '구글 창에서 계속하세요'; nofile = null; const e = await reGoogle(); reErr(e); b.disabled = false; b.textContent = 'Google 계정으로 로그인'; };
   $('#g-out').onclick = () => logout(true);
 }
-function gDone() { if (!$('#relog')) return; document.body.classList.remove('locked'); $('#gate').innerHTML = ''; draw(); }
+function reErr(e) { if (e) { $('#lk-err').innerHTML = esc(e).replace(/&lt;\/?b&gt;/g, '') + (nofile ? `<br><button type="button" class="go" id="g-force" style="margin-top:8px;width:100%">${esc(nofile.mail || '이 계정')}에 지금 내역 저장하기</button><span class="sub" style="display:block;margin-top:4px">처음 쓰던 계정이 맞으면 누르세요. 이 기기에 있는 내역으로 드라이브 저장을 새로 시작해요.</span>` : ''); const fb = $('#g-force'); if (fb) fb.onclick = async () => { fb.disabled = true; fb.textContent = '저장하는 중'; try { tok = nofile.tok; await attach(true); gDone(); toast('구글 드라이브에 저장했어요'); } catch (x) { $('#lk-err').textContent = /[가-힣]/.test(x.message) ? x.message : '저장하지 못했어요. 다시 로그인해 주세요.'; } }; } }
+function gDone() { sleeping = false; if (!$('#relog')) return; document.body.classList.remove('locked'); $('#gate').innerHTML = ''; draw(); }
 async function reGoogle(auto) { // 연결 이어 붙이기. 실패하면 알림 글을 돌려줌
   if (asking) return '잠시만 기다려 주세요.'; asking = true;
   try { const t = await askTok(); tok = t; await attach(); autoOff = 0; gDone(); return ''; }
@@ -1445,15 +1456,15 @@ const noData = () => new Promise(res => {
 });
 const gateG = () => new Promise(ok => {
   document.body.classList.add('locked'); loadGsi().catch(e => { const x = $('#lk-err'); if (x) x.textContent = e.message; });
-  $('#gate').innerHTML = `<div id="login"><h2>우리집 지출 정리</h2><button class="go" id="g-in">Google 계정으로 로그인</button><p class="err" id="lk-err" role="alert"></p><div class="or"><span>또는 아이디로</span></div><form id="idf"><label>아이디<input id="i-u" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(idRec()?.u || '')}"></label><label>비밀번호<input id="i-p" type="password" autocomplete="current-password" required></label><button id="i-in">아이디로 로그인</button><p class="err" id="i-err" role="alert"></p></form><label class="chk"><input type="checkbox" id="lk-keep" ${ls('-keep') ? 'checked' : ''}> 이 기기에서 로그인 유지</label><p class="sub">처음이면 구글로 먼저 로그인한 뒤, 맨 위의 '아이디 만들기'를 누르세요. 비밀번호를 잊어도 구글로 들어올 수 있어요.</p><p class="sub">내역은 내 구글 드라이브의 앱 전용 공간에 저장돼요. 드라이브의 다른 파일은 볼 수 없어요.</p>${CID ? '' : '<button type="button" class="txt" id="g-cid">클라이언트 ID 바꾸기</button>'}</div>`;
-  $('#g-in').onclick = async () => { const b = $('#g-in'); b.disabled = true; b.textContent = '구글 창에서 계속하세요'; $('#lk-err').textContent = ''; try { const r = await gLogin(); if (!r && !await noData()) { lock = null; store = null; tok = gmail = ''; b.disabled = false; b.textContent = 'Google 계정으로 로그인'; return; } const d = r ? JSON.parse(await plain(r, lock.key)) : null; kept = $('#lk-keep').checked; ls('-keep', kept ? 1 : null); if (kept) { await keepSess(); navigator.storage?.persist?.().catch(() => {}); } ok({ r, d }); } catch (e) { console.warn(e); lock = null; store = null; $('#lk-err').textContent = /[가-힣]/.test(e.message) ? e.message : '구글에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'; b.disabled = false; b.textContent = 'Google 계정으로 로그인'; } };
+  $('#gate').innerHTML = `<div id="login"><h2>우리집 지출 정리</h2><button class="go" id="g-in">Google 계정으로 로그인</button><p class="err" id="lk-err" role="alert"></p><div class="or"><span>또는 아이디로</span></div><form id="idf"><label>아이디<input id="i-u" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(idRec()?.u || '')}"></label><label>비밀번호<input id="i-p" type="password" autocomplete="current-password" required></label><button id="i-in">아이디로 로그인</button><p class="err" id="i-err" role="alert"></p></form><p class="sub">처음이면 구글로 먼저 로그인한 뒤, 맨 위의 '아이디 만들기'를 누르세요. 비밀번호를 잊어도 구글로 들어올 수 있어요.</p><p class="sub">내역은 내 구글 드라이브의 앱 전용 공간에 저장돼요. 드라이브의 다른 파일은 볼 수 없어요.</p>${CID ? '' : '<button type="button" class="txt" id="g-cid">클라이언트 ID 바꾸기</button>'}</div>`;
+  $('#g-in').onclick = async () => { const b = $('#g-in'); b.disabled = true; b.textContent = '구글 창에서 계속하세요'; $('#lk-err').textContent = ''; try { const r = await gLogin(); if (!r && !await noData()) { lock = null; store = null; tok = gmail = ''; b.disabled = false; b.textContent = 'Google 계정으로 로그인'; return; } const d = r ? JSON.parse(await plain(r, lock.key)) : null; kept = true; ls('-keep', kept ? 1 : null); if (kept) { await keepSess(); navigator.storage?.persist?.().catch(() => {}); } ok({ r, d }); } catch (e) { console.warn(e); lock = null; store = null; $('#lk-err').textContent = /[가-힣]/.test(e.message) ? e.message : '구글에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'; b.disabled = false; b.textContent = 'Google 계정으로 로그인'; } };
   let bad = 0; $('#idf').onsubmit = async e => {
     e.preventDefault(); const b = $('#i-in'), p = idRec(); let tq = null; if (p && $('#i-p').value && window.google?.accounts?.oauth2) { const g0 = gmail; gmail = p.h || ''; tq = askTok().catch(() => null); gmail = g0; } const er = m => { $('#i-err').textContent = m; b.disabled = false; b.textContent = '아이디로 로그인'; };
     if (!p) return er('이 기기에서는 아직 아이디로 들어올 수 없어요. 구글로 한 번 로그인하면 그다음부터 아이디로 돼요.');
     b.disabled = true; b.textContent = '확인 중'; $('#i-err').textContent = ''; let h = null;
     try { h = await idOpen(p, $('#i-p').value); } catch {}
     if (!h || idKey(p.u) !== idKey($('#i-u').value)) { bad++; await new Promise(r => setTimeout(r, Math.min(bad, 8) * 500)); $('#i-p').select(); return er('아이디나 비밀번호가 맞지 않아요.'); }
-    try { head = { k: h.k, s: h.s, saved: h.saved, p }; gmail = h.gmail || ''; lock = { key: await impKey(unb64(h.k)), salt: unb64(h.s) }; let L = null; try { L = JSON.parse(ls('')); } catch {} if (L && !sameKey(L)) throw Error('key'); const x = L ? await openWith(L, lock) : null; tok = ''; tokEnd = 0; kept = $('#lk-keep').checked; ls('-keep', kept ? 1 : null); if (kept) await keepSess(); ok({ id: 1, d: x, tq }); }
+    try { head = { k: h.k, s: h.s, saved: h.saved, p }; gmail = h.gmail || ''; lock = { key: await impKey(unb64(h.k)), salt: unb64(h.s) }; let L = null; try { L = JSON.parse(ls('')); } catch {} if (L && !sameKey(L)) throw Error('key'); const x = L ? await openWith(L, lock) : null; tok = ''; tokEnd = 0; kept = true; ls('-keep', kept ? 1 : null); if (kept) await keepSess(); ok({ id: 1, d: x, tq }); }
     catch (e2) { console.warn(e2); lock = null; head = null; er('이 기기의 내역을 열지 못했어요. 구글로 로그인해 주세요.'); }
   };
   const c = $('#g-cid'); if (c) c.onclick = () => ok('cid');
@@ -1469,11 +1480,11 @@ async function startG(d) {
     if (S.g) try { setKey(JSON.parse(await plain(JSON.parse(S.g), k.key))); } catch {}
     document.body.classList.remove('locked'); $('#gate').innerHTML = ''; loadGsi().catch(() => {}); await enter(x, d);
     setSync('구글 연결 확인 중'); if (S.tok && tokEnd > Date.now() + 30000) { tok = S.tok; try { await attach(); return; } catch (e) { console.warn(e); } }
-    tok = ''; store = null; setSync(dirty ? '구글에 아직 저장 안 됨' : ''); return gNeed();
+    tok = ''; store = null; return sleepG();
   } catch (e) { console.warn(e); lock = null; kept = false; }
   let g; while ((g = await gateG()) === 'cid') await setupG();
   document.body.classList.remove('locked'); $('#gate').innerHTML = ''; let x = g.d;
-  if (g.id) { seenT = base; dirty = pend; loadGsi().catch(() => {}); await enter(x, d); setSync(dirty ? '저장 중' : '구글 연결 확인 중'); const t = await g.tq; if (t) { tok = t; try { await attach(); return; } catch (e) { console.warn(e); tok = ''; store = null; } } setSync(dirty ? '구글에 아직 저장 안 됨' : ''); return gNeed(); }
+  if (g.id) { seenT = base; dirty = pend; loadGsi().catch(() => {}); await enter(x, d); setSync(dirty ? '저장 중' : '구글 연결 확인 중'); const t = await g.tq; if (t) { tok = t; try { await attach(); return; } catch (e) { console.warn(e); tok = ''; store = null; } } return sleepG(); }
   if (s?.enc && x && sameKey(s)) try { x.gk ??= (await openWith(s, lock)).gk; } catch {}
   if (g.r) { if (s?.enc && pend && sameKey(s)) { x = join(x, await openWith(s, lock)); dirty = true; } setSeen(g.r.t); if (upP) { dirty = true; ls('-p', 1); } } else { ls('', null); ls('-b', null); }
   await enter(x, d); if (isSample) setSync('구글에 연결됨');

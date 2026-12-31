@@ -19,10 +19,13 @@ button{cursor:pointer;font-weight:500}button:hover{border-color:var(--ink)}butto
 <style>
 header{background:var(--deep);color:#eaf5ee;padding:9px 14px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}#note{margin-right:auto;color:var(--mint);font-size:13px;margin-left:6px}#note[hidden]{display:block;visibility:hidden;height:0}header .sub{color:#b4cbbf}header button,header select{background:#ffffff14;border-color:#ffffff2e;color:#eaf5ee}header select option{color:#11201a;background:#fff}header button.go{background:var(--mint);color:#0b2017;border-color:var(--mint)}
 #sync{max-width:240px}
+#gq{flex:1 1 140px;max-width:300px;min-width:120px;background:#ffffff14;border:1px solid #ffffff2e;color:#eaf5ee;border-radius:8px;padding:7px 10px;font:inherit;font-size:15px}#gq::placeholder{color:#b4cbbf}
+#gres{position:fixed;z-index:30;top:var(--gt,60px);left:50%;transform:translateX(-50%);width:min(780px,calc(100vw - 16px));max-height:min(72vh,720px);overflow:auto;background:var(--box);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 44px #0007;padding:12px 14px}#gres .gr-h{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:15px}#gres .gr-h .x{margin-left:auto}#gres table{width:100%}#gres .flt{margin-bottom:8px}
+@media (max-width:700px){#gq{order:9;flex:1 1 100%;max-width:none}}
 nav{display:none}@media(max-width:1179px){nav{display:flex;overflow-x:auto;position:sticky;top:0;z-index:5;background:var(--box);border-bottom:1px solid var(--line)}nav a{flex:none;padding:11px;color:var(--ink);text-decoration:none}}
 ol.steps{margin:6px 0 10px;padding-left:20px;display:grid;gap:7px}ol.steps li{line-height:1.45}ol.steps button{min-height:28px;padding:2px 10px;margin:3px 0}ol.steps textarea{width:100%;font:12px/1.4 ui-monospace,monospace;margin-top:4px}ol.steps input{width:100%;margin-top:4px}#idf{display:grid;gap:10px}#idf button{min-height:44px}#login .or{display:flex;align-items:center;gap:10px;color:var(--sub);font-size:13px}#login .or::before,#login .or::after{content:'';flex:1;border-top:1px solid var(--line)}#gate:empty{display:none}#gate{min-height:80vh;display:grid;place-items:center;padding:20px}#login{background:var(--box);border-radius:12px;border-top:12px solid var(--mint);padding:28px;width:min(380px,100%);display:grid;gap:14px;font-size:15px}#login h2{font-size:21px}#login label{display:grid;gap:4px;font-size:14px}#login button.go{min-height:44px}.chk{display:flex!important;align-items:center;gap:8px!important}.chk input{width:20px!important;height:20px;accent-color:#2f9e62;flex:none}.err:empty{display:none}.locked nav,.locked main,.locked header>:not(h1),.locked #note{display:none!important}
 </style>
-<header><h1>우리집 지출 정리</h1><span id="note" hidden>예시 숫자예요. 내역을 가져오면 우리집 숫자로 바뀌어요.</span><span id="sync" class="sub" role="status"></span><select id="own" aria-label="누구 지출" hidden></select><select id="ym" aria-label="볼 달"></select><button id="newf" data-act="wakedir" hidden>새 파일 확인</button><button class="go" data-act="addinsts">할부 넣기</button><button class="go" data-go="data">내역 가져오기</button><button id="mkid" data-act="idpw" hidden>아이디 만들기</button><button id="acct" data-act="acct"></button></header><div id="gate"></div>
+<header><h1>우리집 지출 정리</h1><input id="gq" type="search" placeholder="사용내역 검색 (가게 이름, 금액)" aria-label="사용내역 검색" autocomplete="off" enterkeyhint="search"><span id="note" hidden>예시 숫자예요. 내역을 가져오면 우리집 숫자로 바뀌어요.</span><span id="sync" class="sub" role="status"></span><select id="own" aria-label="누구 지출" hidden></select><select id="ym" aria-label="볼 달"></select><button id="newf" data-act="wakedir" hidden>새 파일 확인</button><button class="go" data-act="addinsts">할부 넣기</button><button class="go" data-go="data">내역 가져오기</button><button id="mkid" data-act="idpw" hidden>아이디 만들기</button><button id="acct" data-act="acct"></button></header><div id="gres" role="region" aria-label="검색 결과" hidden></div><div id="gate"></div>
 <style>
 main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;padding:0 12px 24px;max-width:1920px;margin:auto}
 #now{grid-column:1/-1;margin-inline:calc(50% - 50vw);padding:8px max(14px,calc(50vw - 948px)) 12px;background:var(--deep);color:#eaf5ee;display:grid;grid-template-columns:repeat(8,minmax(0,auto));justify-content:space-between;gap:6px 18px}#now span{display:block;font-size:13px;color:#b4cbbf;white-space:nowrap}#now b{display:block;font-size:clamp(17px,1.45vw,24px);line-height:1.25;letter-spacing:-.02em}#now .hot b{color:var(--mint)}#now i{outline:1px solid #ffffff30;display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}#now .d{font-size:12px}
@@ -655,7 +658,7 @@ function draw() {
   $('#acct').textContent = lock ? '로그아웃' : '암호로 잠그기'; $('#mkid').hidden = !(GOOG && lock && !hasId()); $('#newf').hidden = !(LOCAL && dir && !dirOk); setSync(syncMsg);
   $('#note').hidden = !isSample; $('#nav').innerHTML = SECS.map(([k, n]) => `<a href="#${k}">${n}</a>`).join('');
   const pos = [...document.querySelectorAll('.p')].map(p => [p.id, p.querySelector('.bd').scrollTop, [...p.querySelectorAll('details')].map(d => d.open)]); // 구역 안 스크롤 위치 유지
-  $('#app').innerHTML = V.now() + rowW(0, V.last(), `<div class="stack sv s4 fx r1">${V.save()}${V.cut()}</div>`, V.comp()) + rowW(3, V.trend(), V.installment()) + rowW(1, V.fixed(), V.flow(), V.monthly()) + rowW(2, `<div class="stack ai s4 fx">${V.sched()}${V.ai()}</div>`, V.list(), `<div class="stack s3 fx">${V.living()}${V.occasional()}</div>`) + V.data(); trendPaint();
+  $('#app').innerHTML = V.now() + rowW(0, V.last(), `<div class="stack sv s4 fx r1">${V.save()}${V.cut()}</div>`, V.comp()) + rowW(3, V.trend(), V.installment()) + rowW(1, V.fixed(), V.flow(), V.monthly()) + rowW(2, `<div class="stack ai s4 fx">${V.sched()}${V.ai()}</div>`, V.list(), `<div class="stack s3 fx">${V.living()}${V.occasional()}</div>`) + V.data(); trendPaint(); if (!$('#gres').hidden) gsearch();
   pos.forEach(([id, y, op]) => { if (op.some(Boolean)) { const n = document.querySelectorAll('#' + id + ' details'); if (n.length === op.length) op.forEach((v, i) => { if (v) n[i].open = true; }); } if (y) { const b = document.querySelector('#' + id + ' .bd'); if (b) b.scrollTop = y; } });
 }
 const V = {
@@ -755,9 +758,33 @@ const V = {
   }
 };
 function rows() {
-  const q = flt.q.trim().toUpperCase(), l = R.txs.filter(t => (flt.all || t.d.startsWith(ym)) && (!flt.kind || t.kind === flt.kind) && (!flt.card || t.c === flt.card) && (!q || (t.m + t.cat).toUpperCase().includes(q))).sort((a, b) => a.d < b.d ? 1 : -1);
-  return `<p class="sub">${l.length.toLocaleString()}건, 제외한 돈을 빼고 ${won(E.sum(l.filter(t => t.kind !== '제외').map(t => t.a)))} (할부는 전체 금액)</p><div class="scroll"><table><thead><tr><th>날짜</th><th>어디로</th><th>구분</th><th class="h">어디에서</th><th>금액</th></tr></thead><tbody>${l.slice(0, flt.n).map(t => `<tr class="${t.kind === '제외' ? 'off' : ''}"><td class="num">${t.d.slice(2).replaceAll('-', '.')}</td><td>${detI(t.id, t.m)}<span class="sub">${meta(t.n && t.n + '개월 할부', t.x ? { in: '들어온 돈', tr: '이체', card: '카드값 출금' }[t.x] : t.cat)}</span></td><td>${E.KINDS.includes(t.kind) || t.kind === '제외' ? tag(t.kind) : ''}</td><td class="h">${esc(t.c)}</td><td>${won(t.a)}</td></tr>`).join('') || row0(5, '조건에 맞는 내역이 없어요.')}</tbody></table></div>${l.length > flt.n ? '<button data-act="more" style="margin-top:12px">100건 더 보기</button>' : ''}`;
+  const q = flt.q.trim().toUpperCase(), l = R.txs.filter(t => (flt.all || q || t.d.startsWith(ym)) && (!flt.kind || t.kind === flt.kind) && (!flt.card || t.c === flt.card) && (!q || nq(t.m + t.cat + t.c).includes(nq(q)))).sort((a, b) => a.d < b.d ? 1 : -1);
+  return `<p class="sub">${q && !flt.all ? '모든 기간에서 ' : ''}${l.length.toLocaleString()}건, 제외한 돈을 빼고 ${won(E.sum(l.filter(t => t.kind !== '제외').map(t => t.a)))} (할부는 전체 금액)</p><div class="scroll"><table><thead><tr><th>날짜</th><th>어디로</th><th>구분</th><th class="h">어디에서</th><th>금액</th></tr></thead><tbody>${l.slice(0, flt.n).map(t => `<tr class="${t.kind === '제외' ? 'off' : ''}"><td class="num">${t.d.slice(2).replaceAll('-', '.')}</td><td>${detI(t.id, t.m)}<span class="sub">${meta(t.n && t.n + '개월 할부', t.x ? { in: '들어온 돈', tr: '이체', card: '카드값 출금' }[t.x] : t.cat)}</span></td><td>${E.KINDS.includes(t.kind) || t.kind === '제외' ? tag(t.kind) : ''}</td><td class="h">${esc(t.c)}</td><td>${won(t.a)}</td></tr>`).join('') || row0(5, '조건에 맞는 내역이 없어요.')}</tbody></table></div>${l.length > flt.n ? '<button data-act="more" style="margin-top:12px">100건 더 보기</button>' : ''}`;
 }
+
+// ---------- 사용내역 검색 (머리글): 모든 기간에서 가게 이름·분류·카드·금액으로 찾기 ----------
+const nq = v => String(v || '').toUpperCase().replace(/[\s()\-_.,·㈜]/g, '');
+let gN = 100;
+function gsearch() {
+  const box = $('#gres'), raw = $('#gq').value.trim(); if (!raw || !R) { box.hidden = true; return; }
+  const q = nq(raw), dg = raw.replace(/[,원\s]/g, ''), isN = /^\d{3,}$/.test(dg);
+  const l = R.txs.filter(t => nq(t.m + (t.cat || '') + (t.c || '') + (t.memo || '')).includes(q) || isN && String(t.a).includes(dg)).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+  const out = l.filter(t => t.kind !== '제외' && t.x !== 'in'), by = {}; out.forEach(t => { const g = by[t.m] ||= { n: 0, a: 0 }; g.n++; g.a += t.a; });
+  const top = Object.entries(by).sort((a, b) => b[1].a - a[1].a).slice(0, 6), d = v => v.slice(2).replaceAll('-', '.');
+  box.innerHTML = `<div class="gr-h"><b>‘${esc(raw)}’ ${l.length.toLocaleString()}건</b>${l.length ? `<span class="sub">쓴 돈 ${won(E.sum(out.map(t => t.a)))} · ${d(l.at(-1).d)} ~ ${d(l[0].d)}</span>` : ''}<button type="button" class="x" data-gq="x">닫기</button></div>`
+    + (top.length > 1 ? `<div class="flt">${top.map(([m, g]) => `${detI(l.find(t => t.m === m).id, m)}<span class="sub">${g.n}건 ${won(g.a)}</span>`).join(' ')}</div>` : '')
+    + (l.length ? `<div class="scroll"><table><thead><tr><th>날짜</th><th>어디로</th><th>구분</th><th class="h">어디에서</th><th>금액</th></tr></thead><tbody>${l.slice(0, gN).map(t => `<tr class="${t.kind === '제외' ? 'off' : ''}"><td class="num">${d(t.d)}</td><td>${detI(t.id, t.m)}<span class="sub">${meta(t.n && t.n + '개월 할부', t.x ? { in: '들어온 돈', tr: '이체', card: '카드값 출금' }[t.x] : t.cat)}</span></td><td>${E.KINDS.includes(t.kind) || t.kind === '제외' ? tag(t.kind) : ''}</td><td class="h">${esc(t.c)}</td><td>${won(t.a)}</td></tr>`).join('')}</tbody></table></div>${l.length > gN ? '<button type="button" data-gq="more" style="margin-top:10px">100건 더 보기</button>' : ''}`
+    : `<p class="sub">찾는 내역이 없어요. 가게 이름 일부(예: 쿠팡, 스타벅스)나 금액(예: 12900)으로 찾아보세요.</p>`);
+  box.style.setProperty('--gt', Math.max(8, $('header').getBoundingClientRect().bottom + 6) + 'px'); box.hidden = false;
+}
+document.addEventListener('input', e => { if (e.target.id === 'gq') { gN = 100; gsearch(); $('#gres').scrollTop = 0; } });
+document.addEventListener('focusin', e => { if (e.target.id === 'gq' && e.target.value.trim()) gsearch(); });
+document.addEventListener('keydown', e => { if (e.target.id === 'gq' && e.key === 'Escape') { e.target.value = ''; $('#gres').hidden = true; } });
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-gq]'); if (b) { if (b.dataset.gq === 'x') { $('#gres').hidden = true; } else { gN += 100; gsearch(); } return; }
+  if (!$('#gres').hidden && !e.target.closest?.('#gres,#gq,dialog')) $('#gres').hidden = true;
+});
+addEventListener('resize', () => { if (!$('#gres').hidden) gsearch(); });
 
 // ---------- 창 ----------
 const dlg = $('#dlg'); let onOk = null, onClose = null;

@@ -350,6 +350,19 @@ const Engine = (() => {
     const cover = months.length, fixed = [];
 
     for (const p of txs) if (p.pm && p.cv && p.n) { const a = ymNum(p.i0 || ymOf(p.d)), b = a + p.n - 1; for (const t of txs) if (t !== p && !t.pm && t.key === p.cv && Math.abs(t.a - p.pm) <= p.pm * .03 && ymNum(ymOf(t.d)) >= a - 1 && ymNum(ymOf(t.d)) <= b + 1) t.cov = p.id; }
+    // 할부가 두 번 세어지지 않게: (1) 같은 결제가 할부 한 줄과 일시불 한 줄로 따로 들어온 경우 (2) 할부 건과 별도로 매달 같은 금액의 청구 줄이 들어온 경우
+    const like = (x, y) => x === y || (x.length > 1 && y.length > 1 && (x.includes(y) || y.includes(x)));
+    const cardOk = (x, y) => { const p = brand(x.c), q = brand(y.c); if (p && q && p !== q) return false; const u = (x.c || '').match(/(\d{4})$/), v = (y.c || '').match(/(\d{4})$/); return !(u && v && u[1] !== v[1]); };
+    const dd = (x, y) => Math.abs(new Date(x.d) - new Date(y.d)) / 864e5;
+    for (const p of txs) {
+      if (!p.n || p.n < 2 || p.x || p.cov) continue;
+      const tol = p.e ? .05 : .01, twin = txs.find(t => t !== p && !t.n && !t.x && !t.cov && !t.k && t.a >= 30000 && Math.abs(t.a - p.a) <= p.a * tol && dd(t, p) <= 3 && cardOk(t, p) && (like(t.key, p.key) || p.e || p.i0));
+      if (twin) { twin.cov = p.id; twin.why = 'dup'; }
+      if (p.pm) continue; // 매달 청구 줄은 위에서 이미 처리
+      const per = Math.floor(p.a / p.n), a = ymNum(p.i0 || ymOf(p.d)), b = a + p.n; if (per < 1000) continue;
+      const hits = txs.filter(t => t !== p && !t.n && !t.x && !t.cov && !t.k && like(t.key, p.key) && cardOk(t, p) && Math.abs(t.a - per) <= per * .03 && ymNum(ymOf(t.d)) >= a && ymNum(ymOf(t.d)) <= b);
+      if (new Set(hits.map(t => ymOf(t.d))).size >= 2 || hits.some(t => /할부|청구/.test(t.m))) hits.forEach(t => { t.cov = p.id; t.why = 'bill'; });
+    }
     const groups = new Map(); // 가맹점별
     for (const t of txs) {
       const k = t.k || rules[t.key + '#' + t.a]?.k || rules[t.key]?.k;
@@ -759,7 +772,7 @@ const V = {
 };
 function rows() {
   const q = flt.q.trim().toUpperCase(), l = R.txs.filter(t => (flt.all || q || t.d.startsWith(ym)) && (!flt.kind || t.kind === flt.kind) && (!flt.card || t.c === flt.card) && (!q || nq(t.m + t.cat + t.c).includes(nq(q)))).sort((a, b) => a.d < b.d ? 1 : -1);
-  return `<p class="sub">${q && !flt.all ? '모든 기간에서 ' : ''}${l.length.toLocaleString()}건, 제외한 돈을 빼고 ${won(E.sum(l.filter(t => t.kind !== '제외').map(t => t.a)))} (할부는 전체 금액)</p><div class="scroll"><table><thead><tr><th>날짜</th><th>어디로</th><th>구분</th><th class="h">어디에서</th><th>금액</th></tr></thead><tbody>${l.slice(0, flt.n).map(t => `<tr class="${t.kind === '제외' ? 'off' : ''}"><td class="num">${t.d.slice(2).replaceAll('-', '.')}</td><td>${detI(t.id, t.m)}<span class="sub">${meta(t.n && t.n + '개월 할부', t.x ? { in: '들어온 돈', tr: '이체', card: '카드값 출금' }[t.x] : t.cat)}</span></td><td>${E.KINDS.includes(t.kind) || t.kind === '제외' ? tag(t.kind) : ''}</td><td class="h">${esc(t.c)}</td><td>${won(t.a)}</td></tr>`).join('') || row0(5, '조건에 맞는 내역이 없어요.')}</tbody></table></div>${l.length > flt.n ? '<button data-act="more" style="margin-top:12px">100건 더 보기</button>' : ''}`;
+  return `<p class="sub">${q && !flt.all ? '모든 기간에서 ' : ''}${l.length.toLocaleString()}건, 제외한 돈을 빼고 ${won(E.sum(l.filter(t => t.kind !== '제외').map(t => t.a)))} (할부는 전체 금액)</p><div class="scroll"><table><thead><tr><th>날짜</th><th>어디로</th><th>구분</th><th class="h">어디에서</th><th>금액</th></tr></thead><tbody>${l.slice(0, flt.n).map(t => `<tr class="${t.kind === '제외' ? 'off' : ''}"><td class="num">${t.d.slice(2).replaceAll('-', '.')}</td><td>${detI(t.id, t.m)}<span class="sub">${meta(t.cov ? (t.why === 'dup' ? '할부로 넣은 결제와 같아서 뺌' : '할부 청구라 뺌') : t.n && t.n + '개월 할부', t.x ? { in: '들어온 돈', tr: '이체', card: '카드값 출금' }[t.x] : t.cat)}</span></td><td>${E.KINDS.includes(t.kind) || t.kind === '제외' ? tag(t.kind) : ''}</td><td class="h">${esc(t.c)}</td><td>${won(t.a)}</td></tr>`).join('') || row0(5, '조건에 맞는 내역이 없어요.')}</tbody></table></div>${l.length > flt.n ? '<button data-act="more" style="margin-top:12px">100건 더 보기</button>' : ''}`;
 }
 
 // ---------- 사용내역 검색 (머리글): 모든 기간에서 가게 이름·분류·카드·금액으로 찾기 ----------
@@ -773,7 +786,7 @@ function gsearch() {
   const top = Object.entries(by).sort((a, b) => b[1].a - a[1].a).slice(0, 6), d = v => v.slice(2).replaceAll('-', '.');
   box.innerHTML = `<div class="gr-h"><b>‘${esc(raw)}’ ${l.length.toLocaleString()}건</b>${l.length ? `<span class="sub">쓴 돈 ${won(E.sum(out.map(t => t.a)))} · ${d(l.at(-1).d)} ~ ${d(l[0].d)}</span>` : ''}<button type="button" class="x" data-gq="x">닫기</button></div>`
     + (top.length > 1 ? `<div class="flt">${top.map(([m, g]) => `${detI(l.find(t => t.m === m).id, m)}<span class="sub">${g.n}건 ${won(g.a)}</span>`).join(' ')}</div>` : '')
-    + (l.length ? `<div class="scroll"><table><thead><tr><th>날짜</th><th>어디로</th><th>구분</th><th class="h">어디에서</th><th>금액</th></tr></thead><tbody>${l.slice(0, gN).map(t => `<tr class="${t.kind === '제외' ? 'off' : ''}"><td class="num">${d(t.d)}</td><td>${detI(t.id, t.m)}<span class="sub">${meta(t.n && t.n + '개월 할부', t.x ? { in: '들어온 돈', tr: '이체', card: '카드값 출금' }[t.x] : t.cat)}</span></td><td>${E.KINDS.includes(t.kind) || t.kind === '제외' ? tag(t.kind) : ''}</td><td class="h">${esc(t.c)}</td><td>${won(t.a)}</td></tr>`).join('')}</tbody></table></div>${l.length > gN ? '<button type="button" data-gq="more" style="margin-top:10px">100건 더 보기</button>' : ''}`
+    + (l.length ? `<div class="scroll"><table><thead><tr><th>날짜</th><th>어디로</th><th>구분</th><th class="h">어디에서</th><th>금액</th></tr></thead><tbody>${l.slice(0, gN).map(t => `<tr class="${t.kind === '제외' ? 'off' : ''}"><td class="num">${d(t.d)}</td><td>${detI(t.id, t.m)}<span class="sub">${meta(t.cov ? (t.why === 'dup' ? '할부로 넣은 결제와 같아서 뺌' : '할부 청구라 뺌') : t.n && t.n + '개월 할부', t.x ? { in: '들어온 돈', tr: '이체', card: '카드값 출금' }[t.x] : t.cat)}</span></td><td>${E.KINDS.includes(t.kind) || t.kind === '제외' ? tag(t.kind) : ''}</td><td class="h">${esc(t.c)}</td><td>${won(t.a)}</td></tr>`).join('')}</tbody></table></div>${l.length > gN ? '<button type="button" data-gq="more" style="margin-top:10px">100건 더 보기</button>' : ''}`
     : `<p class="sub">찾는 내역이 없어요. 가게 이름 일부(예: 쿠팡, 스타벅스)나 금액(예: 12900)으로 찾아보세요.</p>`);
   box.style.setProperty('--gt', Math.max(8, $('header').getBoundingClientRect().bottom + 6) + 'px'); box.hidden = false;
 }
@@ -1054,7 +1067,7 @@ function confirmFile(name, sheets) {
     };
     const calc = () => {
       val = { card: $('#i-card').value.trim(), owner: $('#i-own').value.trim() }; result = E.rowsToTx(sheets, det, val); const t = result.txs, o = t.filter(x => !x.x);
-      $('#i-pv').innerHTML = t.length ? `<p><b>${o.length.toLocaleString()}건, ${won(E.sum(o.map(x => x.a)))}</b> ${t[0].d.replaceAll('-', '.')}부터 ${t.at(-1).d.replaceAll('-', '.')}까지</p><p class="sub">${meta(result.cancelled && `취소 ${result.cancelled}건 뺌`, t.length > o.length && `입금·이체·카드값 ${t.length - o.length}건은 지출에서 제외`, result.instCount && `할부 ${result.instCount}건`, result.bad && `읽지 않은 줄 ${result.bad}개`)}</p>${result.hasInst ? '' : '<p class="sub">이 파일에는 할부 개월 칸이 없어서 할부도 일시불로 들어가요. 카드사 이용내역을 같이 넣으면 채워져요.</p>'}<ul class="pv">${o.slice(-4).reverse().map(x => `<li class="row"><span>${esc(x.d.slice(5).replace('-', '.'))} ${esc(x.m)}${x.n ? ` (${x.n}개월)` : ''}<span class="sub"> ${esc(x.c)}</span></span>${won(x.a)}</li>`).join('')}</ul>` : '<p class="err">읽을 수 있는 결제가 없어요. 위에서 날짜, 가맹점, 금액 칸을 맞춰 주세요.</p>';
+      $('#i-pv').innerHTML = t.length ? `<p><b>${o.length.toLocaleString()}건, ${won(E.sum(o.map(x => x.a)))}</b> ${t[0].d.replaceAll('-', '.')}부터 ${t.at(-1).d.replaceAll('-', '.')}까지</p>${(() => { if (isSample || !st.txs.length) return ''; const g = E.merge(st.txs.map(x => ({ ...x })), t.map(x => ({ ...x }))); return `<p>새로 추가되는 내역 <b>${g.added.toLocaleString()}건</b>${g.dup ? ` · 이미 있는 ${g.dup.toLocaleString()}건은 건너뜀` : ''}</p><p class="sub">먼저 넣은 내역과 바꿔 둔 분류는 그대로 남아요.</p>`; })()}<p class="sub">${meta(result.cancelled && `취소 ${result.cancelled}건 뺌`, t.length > o.length && `입금·이체·카드값 ${t.length - o.length}건은 지출에서 제외`, result.instCount && `할부 ${result.instCount}건`, result.bad && `읽지 않은 줄 ${result.bad}개`)}</p>${result.hasInst ? '' : '<p class="sub">이 파일에는 할부 개월 칸이 없어서 할부도 일시불로 들어가요. 카드사 이용내역을 같이 넣으면 채워져요.</p>'}<ul class="pv">${o.slice(-4).reverse().map(x => `<li class="row"><span>${esc(x.d.slice(5).replace('-', '.'))} ${esc(x.m)}${x.n ? ` (${x.n}개월)` : ''}<span class="sub"> ${esc(x.c)}</span></span>${won(x.a)}</li>`).join('')}</ul>` : '<p class="err">읽을 수 있는 결제가 없어요. 위에서 날짜, 가맹점, 금액 칸을 맞춰 주세요.</p>';
     };
     const show = () => { showDlg(body(), () => { calc(); if (!result.txs.length) return false; res({ ...result, ...val, map: det.map }); }, () => res(null)); calc(); };
     dlg.onchange = e => { const t = e.target; if (!t.id?.startsWith('i-')) return; if (t.dataset.map) det = { ...det, map: { ...det.map, [t.dataset.map]: +t.value } }; else if (t.id === 'i-sheet') { det = E.detect([sheets[+t.value]]); det = { ...det, sheet: +t.value }; val = { card: $('#i-card').value, owner: $('#i-own').value }; dlg.innerHTML = `<form method="dialog">${body()}</form>`; } else if (t.id === 'i-row') { const s = sheets[det.sheet], r = Math.min(Math.max(0, t.value - 1), s.rows.length - 1); det = { ...det, row: r }; val = { card: $('#i-card').value, owner: $('#i-own').value }; dlg.innerHTML = `<form method="dialog">${body()}</form>`; dlg.querySelector('details').open = true; } calc(); };
